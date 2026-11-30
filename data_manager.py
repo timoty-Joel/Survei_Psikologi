@@ -18,15 +18,6 @@ from scoring_map import (
     calculate_category_scores,
     calculate_subdimension_scores,
     compute_subdimensions_for_df,
-    SEGMEN2_OPTIONS,
-    SCORING_MAP_SEGMEN2,
-    SURVEY_QUESTIONS_SEGMEN2,
-    CATEGORY_METADATA_SEGMEN2,
-    DIMENSION_COLUMNS_SEGMEN2,
-    calculate_score_segmen2,
-    calculate_segmen2_scores,
-    get_dass_severity,
-    compute_segmen2_for_df,
     TRAP_QUESTIONS,
     validate_survey_response,
     compute_validity_for_df
@@ -39,7 +30,6 @@ def is_gsheets_configured():
     try:
         if "connections" in st.secrets and "gsheets" in st.secrets["connections"]:
             cfg = st.secrets["connections"]["gsheets"]
-            # Pastikan bukan default placeholder
             if "spreadsheet" in cfg and "ID_SPREADSHEET_ANDA" not in cfg["spreadsheet"]:
                 return True
     except Exception:
@@ -62,7 +52,6 @@ def generate_sample_data(num_samples=24):
     """
     records = []
     genders = ["Laki-laki", "Perempuan"]
-    age_groups = ["< 25 tahun", "25 - 34 tahun", "35 - 44 tahun", "45 - 54 tahun", "≥ 55 tahun"]
     tenures = ["< 1 tahun", "1 - 3 tahun", "4 - 10 tahun", "> 10 tahun"]
     positions = JABATAN_OPTIONS
     names = [
@@ -79,12 +68,10 @@ def generate_sample_data(num_samples=24):
         bidang = BIDANG_OPTIONS[i % len(BIDANG_OPTIONS)]
         created_time = base_time + datetime.timedelta(days=i * 0.5, hours=random.randint(1, 8))
         
-        # Buat jawaban dummy untuk setiap pertanyaan Segmen 1
         dummy_answers = {}
-        # Tentukan apakah responden sampel ini menjawab jebakan secara valid atau tidak
         # 4 dari 24 responden (i % 6 == 0) dibuat 'Tidak Valid' untuk demo pengujian
         is_sample_valid = (i % 6 != 0)
-
+        last_4_answer = None
         for cat, qs in SURVEY_QUESTIONS.items():
             for q in qs:
                 qid = q["id"]
@@ -95,30 +82,27 @@ def generate_sample_data(num_samples=24):
                     if is_sample_valid:
                         dummy_answers[qid] = TRAP_QUESTIONS[qid]
                     else:
-                        # Pilih opsi yang salah secara acak
                         wrong_opts = [o for o in opts if o != TRAP_QUESTIONS[qid]]
                         dummy_answers[qid] = random.choice(wrong_opts) if wrong_opts else opts[0]
+                elif code == "4":
+                    ans_4 = random.choice(opts) if opts else "Tidak sama sekali"
+                    dummy_answers[qid] = ans_4
+                    last_4_answer = ans_4
                 elif code == "5M":
-                    dummy_answers[qid] = random.choice(opts)
+                    if last_4_answer == "Tidak sama sekali":
+                        dummy_answers[qid] = "Tidak Ada"
+                    else:
+                        valid_5m = [o for o in opts if o != "Tidak Ada"]
+                        picked = random.sample(valid_5m, k=random.randint(1, min(2, len(valid_5m)))) if valid_5m else ["Tidak Ada"]
+                        dummy_answers[qid] = ", ".join(picked)
                 elif code == "8":
                     dummy_answers[qid] = str(random.randint(6, 10))
                 else:
-                    if opts:
-                        dummy_answers[qid] = random.choice(opts)
-                    else:
-                        dummy_answers[qid] = "-"
+                    dummy_answers[qid] = random.choice(opts) if opts else "-"
 
         cat_scores, overall_score = calculate_category_scores(dummy_answers)
         sub_scores = calculate_subdimension_scores(dummy_answers)
         is_valid, correct_trap, total_trap, _ = validate_survey_response(dummy_answers)
-
-        # Buat jawaban dummy untuk Segmen 2
-        dummy_seg2_answers = {}
-        for dim, qs in SURVEY_QUESTIONS_SEGMEN2.items():
-            for q in qs:
-                dummy_seg2_answers[q["id"]] = random.choice(SEGMEN2_OPTIONS)
-        
-        seg2_scores, seg2_total, seg2_severity = calculate_segmen2_scores(dummy_seg2_answers)
 
         record = {
             "ID_Responden": f"RSP-{i+1:04d}",
@@ -126,7 +110,7 @@ def generate_sample_data(num_samples=24):
             "Bidang": bidang,
             "Nama_Inisial": names[i % len(names)],
             "Jenis_Kelamin": random.choice(genders),
-            "Rentang_Usia": random.choice(age_groups),
+            "Usia": random.randint(21, 58),
             "Masa_Kerja": random.choice(tenures),
             "Jabatan": random.choice(positions),
             "Riwayat_Penyakit": "Tidak",
@@ -135,34 +119,20 @@ def generate_sample_data(num_samples=24):
             "Tinggi_Badan": random.randint(150, 180),
             "Status_Pernikahan": random.choice(["Sudah menikah", "Belum menikah", "Cerai mati", "Cerai hidup"]),
             "Status_Validitas": "Valid" if is_valid else "Tidak Valid",
-            "Skor_Validitas": f"{correct_trap}/{total_trap}"
+            "Skor_Validitas": f"{correct_trap}/{total_trap}" if total_trap > 0 else "Valid"
         }
 
-        # Tambahkan skor per dimensi Segmen 1
+        # Tambahkan skor per dimensi
         for cat, col_name in DIMENSION_COLUMNS.items():
             record[col_name] = cat_scores.get(cat, 50.0)
         record["Skor_Rata_Rata_Total"] = overall_score
 
-        # Tambahkan skor per sub-dimensi Segmen 1
+        # Tambahkan skor per sub-dimensi
         for sub_name, col_name in SUBDIMENSION_COLUMNS.items():
             record[col_name] = sub_scores.get(sub_name, 50.0)
 
-        # Tambahkan skor per dimensi Segmen 2
-        for dim, col_name in DIMENSION_COLUMNS_SEGMEN2.items():
-            record[col_name] = seg2_scores.get(dim, 0)
-        record["Total_Skor_Segmen2"] = seg2_total
-        for dim, sev in seg2_severity.items():
-            record[f"Tingkat_{dim}"] = sev
-        record["Tingkat_Depresi"] = seg2_severity.get("Depresi", "Normal")
-        record["Tingkat_Kecemasan"] = seg2_severity.get("Kecemasan", "Normal")
-        record["Tingkat_Stress"] = seg2_severity.get("Stress", "Normal")
-
-        # Tambahkan butir jawaban individual Segmen 1
+        # Tambahkan butir jawaban individual
         for qid, ans in dummy_answers.items():
-            record[qid] = ans
-
-        # Tambahkan butir jawaban individual Segmen 2
-        for qid, ans in dummy_seg2_answers.items():
             record[qid] = ans
 
         records.append(record)
@@ -182,35 +152,18 @@ def load_data():
         try:
             df_gsheet = conn.read(worksheet="Data_Responden", ttl="0m")
             if df_gsheet is not None and not df_gsheet.empty:
-                # Pastikan kolom numerik terformat dengan benar
                 for col in DIMENSION_COLUMNS.values():
                     if col in df_gsheet.columns:
                         df_gsheet[col] = pd.to_numeric(df_gsheet[col], errors="coerce").fillna(0)
                 if "Skor_Rata_Rata_Total" in df_gsheet.columns:
                     df_gsheet["Skor_Rata_Rata_Total"] = pd.to_numeric(df_gsheet["Skor_Rata_Rata_Total"], errors="coerce").fillna(0)
-                for col in DIMENSION_COLUMNS_SEGMEN2.values():
-                    if col in df_gsheet.columns:
-                        df_gsheet[col] = pd.to_numeric(df_gsheet[col], errors="coerce").fillna(0)
-                if "Total_Skor_Segmen2" in df_gsheet.columns:
-                    df_gsheet["Total_Skor_Segmen2"] = pd.to_numeric(df_gsheet["Total_Skor_Segmen2"], errors="coerce").fillna(0)
                 
-                # Lengkapi sub-dimensi jika belum ada
                 df_gsheet = compute_subdimensions_for_df(df_gsheet)
                 for col in SUBDIMENSION_COLUMNS.values():
                     if col in df_gsheet.columns:
                         df_gsheet[col] = pd.to_numeric(df_gsheet[col], errors="coerce").fillna(0)
 
-                # Lengkapi dan kalibrasi Segmen 2 (skor x2 dan tingkat keparahan)
-                df_gsheet = compute_segmen2_for_df(df_gsheet)
-                for col in DIMENSION_COLUMNS_SEGMEN2.values():
-                    if col in df_gsheet.columns:
-                        df_gsheet[col] = pd.to_numeric(df_gsheet[col], errors="coerce").fillna(0)
-                if "Total_Skor_Segmen2" in df_gsheet.columns:
-                    df_gsheet["Total_Skor_Segmen2"] = pd.to_numeric(df_gsheet["Total_Skor_Segmen2"], errors="coerce").fillna(0)
-
-                # Lengkapi status dan skor validitas pertanyaan jebakan
                 df_gsheet = compute_validity_for_df(df_gsheet)
-
                 return df_gsheet, "Google Sheets"
         except Exception as e:
             st.sidebar.warning(f"Gagal membaca Google Sheets ({e}), beralih ke penyimpanan lokal.")
@@ -225,29 +178,13 @@ def load_data():
                         df_local[col] = pd.to_numeric(df_local[col], errors="coerce").fillna(0)
                 if "Skor_Rata_Rata_Total" in df_local.columns:
                     df_local["Skor_Rata_Rata_Total"] = pd.to_numeric(df_local["Skor_Rata_Rata_Total"], errors="coerce").fillna(0)
-                for col in DIMENSION_COLUMNS_SEGMEN2.values():
-                    if col in df_local.columns:
-                        df_local[col] = pd.to_numeric(df_local[col], errors="coerce").fillna(0)
-                if "Total_Skor_Segmen2" in df_local.columns:
-                    df_local["Total_Skor_Segmen2"] = pd.to_numeric(df_local["Total_Skor_Segmen2"], errors="coerce").fillna(0)
                 
-                # Lengkapi sub-dimensi jika belum ada
                 df_local = compute_subdimensions_for_df(df_local)
                 for col in SUBDIMENSION_COLUMNS.values():
                     if col in df_local.columns:
                         df_local[col] = pd.to_numeric(df_local[col], errors="coerce").fillna(0)
 
-                # Lengkapi dan kalibrasi Segmen 2 (skor x2 dan tingkat keparahan)
-                df_local = compute_segmen2_for_df(df_local)
-                for col in DIMENSION_COLUMNS_SEGMEN2.values():
-                    if col in df_local.columns:
-                        df_local[col] = pd.to_numeric(df_local[col], errors="coerce").fillna(0)
-                if "Total_Skor_Segmen2" in df_local.columns:
-                    df_local["Total_Skor_Segmen2"] = pd.to_numeric(df_local["Total_Skor_Segmen2"], errors="coerce").fillna(0)
-
-                # Lengkapi status dan skor validitas pertanyaan jebakan
                 df_local = compute_validity_for_df(df_local)
-
                 return df_local, "File Lokal (data_survei.csv)"
         except Exception:
             pass
@@ -257,26 +194,20 @@ def load_data():
     sample_df.to_csv(LOCAL_DATA_FILE, index=False)
     return sample_df, "Sample Awal (data_survei.csv)"
 
-def save_survey_response(biodata, answers, answers_segmen2=None):
+def save_survey_response(biodata, answers):
     """
-    Menyimpan respons responden (Segmen 1 & Segmen 2) ke file lokal dan Google Sheets jika aktif.
+    Menyimpan respons responden ke file lokal dan Google Sheets jika aktif.
     """
-    if answers_segmen2 is None:
-        answers_segmen2 = {}
-
     timestamp = datetime.datetime.now().strftime("%Y-%m-%d %H:%M:%S")
     id_resp = f"RSP-{random.randint(1000, 9999)}"
 
-    # Hitung skor per kategori Segmen 1
+    # Hitung skor per kategori
     cat_scores, overall_avg = calculate_category_scores(answers)
 
-    # Hitung skor per sub-dimensi Segmen 1
+    # Hitung skor per sub-dimensi
     sub_scores = calculate_subdimension_scores(answers)
 
-    # Hitung skor Segmen 2
-    seg2_scores, seg2_total, seg2_severity = calculate_segmen2_scores(answers_segmen2)
-
-    # Validasi butir jebakan (Attention Checks)
+    # Validasi respon
     is_valid, correct_trap, total_trap, failed_traps = validate_survey_response(answers)
 
     # Susun dict rekaman data lengkap
@@ -286,48 +217,35 @@ def save_survey_response(biodata, answers, answers_segmen2=None):
         "Bidang": biodata.get("bidang", ""),
         "Nama_Inisial": biodata.get("nama", "Anonim"),
         "Jenis_Kelamin": biodata.get("gender", ""),
-        "Rentang_Usia": biodata.get("usia", ""),
+        "Usia": biodata.get("usia", 0),
         "Masa_Kerja": biodata.get("masa_kerja", ""),
         "Jabatan": biodata.get("jabatan", ""),
         "Riwayat_Penyakit": biodata.get("riwayat_penyakit", "Tidak"),
         "Nama_Penyakit": biodata.get("nama_penyakit", "-"),
         "Berat_Badan": biodata.get("berat_badan", 0),
         "Tinggi_Badan": biodata.get("tinggi_badan", 0),
-        "Status_Perkawinan": biodata.get("status_perkawinan", "-"),
+        "Status_Pernikahan": biodata.get("status_perkawinan", "-"),
         "Status_Validitas": "Valid" if is_valid else "Tidak Valid",
-        "Skor_Validitas": f"{correct_trap}/{total_trap}"
+        "Skor_Validitas": f"{correct_trap}/{total_trap}" if total_trap > 0 else "Valid"
     }
 
-    # Skor dimensi Segmen 1
+    # Skor dimensi
     for cat, col_name in DIMENSION_COLUMNS.items():
         record[col_name] = cat_scores.get(cat, 0.0)
     record["Skor_Rata_Rata_Total"] = overall_avg
 
-    # Skor sub-dimensi Segmen 1
+    # Skor sub-dimensi
     for sub_name, col_name in SUBDIMENSION_COLUMNS.items():
         record[col_name] = sub_scores.get(sub_name, 0.0)
 
-    # Skor dimensi Segmen 2
-    for dim, col_name in DIMENSION_COLUMNS_SEGMEN2.items():
-        record[col_name] = seg2_scores.get(dim, 0)
-    record["Total_Skor_Segmen2"] = seg2_total
-    for dim, sev in seg2_severity.items():
-        record[f"Tingkat_{dim}"] = sev
-    record["Tingkat_Depresi"] = seg2_severity.get("Depresi", "Normal")
-    record["Tingkat_Kecemasan"] = seg2_severity.get("Kecemasan", "Normal")
-    record["Tingkat_Stress"] = seg2_severity.get("Stress", "Normal")
-
-    # Jawaban individual per butir pertanyaan Segmen 1
+    # Jawaban individual per butir pertanyaan
     for cat, qs in SURVEY_QUESTIONS.items():
         for q in qs:
             qid = q["id"]
-            record[qid] = answers.get(qid, "")
-
-    # Jawaban individual per butir pertanyaan Segmen 2
-    for dim, qs in SURVEY_QUESTIONS_SEGMEN2.items():
-        for q in qs:
-            qid = q["id"]
-            record[qid] = answers_segmen2.get(qid, "")
+            val = answers.get(qid, "")
+            if isinstance(val, list):
+                val = ", ".join(str(x) for x in val)
+            record[qid] = val
 
     df_new_row = pd.DataFrame([record])
 
@@ -368,14 +286,11 @@ def save_survey_response(biodata, answers, answers_segmen2=None):
         "local_saved": local_saved,
         "gsheet_saved": gsheet_saved,
         "is_valid": is_valid,
-        "skor_validitas": f"{correct_trap}/{total_trap}",
+        "skor_validitas": f"{correct_trap}/{total_trap}" if total_trap > 0 else "Valid",
         "failed_traps": failed_traps,
         "cat_scores": cat_scores,
         "sub_scores": sub_scores,
         "overall_score": overall_avg,
-        "seg2_scores": seg2_scores,
-        "seg2_total": seg2_total,
-        "seg2_severity": seg2_severity,
         "id_responden": id_resp
     }
 

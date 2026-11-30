@@ -17,14 +17,6 @@ from scoring_map import (
     calculate_score,
     calculate_category_scores,
     calculate_subdimension_scores,
-    SEGMEN2_OPTIONS,
-    SCORING_MAP_SEGMEN2,
-    SURVEY_QUESTIONS_SEGMEN2,
-    CATEGORY_METADATA_SEGMEN2,
-    DIMENSION_COLUMNS_SEGMEN2,
-    calculate_score_segmen2,
-    calculate_segmen2_scores,
-    get_dass_severity,
     SUBDIMENSION_POLARITY,
     get_score_level,
     get_subdimension_status,
@@ -319,7 +311,7 @@ if "biodata" not in st.session_state:
         "bidang": "",
         "nama": "",
         "gender": "",
-        "usia": "",
+        "usia": None,
         "masa_kerja": "",
         "jabatan": "",
         "riwayat_penyakit": "",
@@ -331,9 +323,6 @@ if "biodata" not in st.session_state:
 
 if "answers" not in st.session_state:
     st.session_state["answers"] = {}
-
-if "answers_segmen2" not in st.session_state:
-    st.session_state["answers_segmen2"] = {}
 
 if "submission_result" not in st.session_state:
     st.session_state["submission_result"] = None
@@ -387,7 +376,7 @@ with st.sidebar:
         **📋 Informasi Pengisian:**
         - Jawab setiap butir pernyataan secara jujur sesuai pengalaman kerja Anda.
         - Identitas diri bersifat **rahasia / anonim**.
-        - Estimasi waktu: **15 - 20 menit**.
+        - Estimasi waktu: **10 - 15 menit**.
         """)
         
         st.markdown("<div style='height: 100px;'></div>", unsafe_allow_html=True)
@@ -407,7 +396,7 @@ with st.sidebar:
                     st.error("❌ Kode akses salah.")
 
     st.markdown("<div style='height: 16px;'></div>", unsafe_allow_html=True)
-    st.caption("Versi 1.1.0 | Standar Evaluasi K3 & Psikososial Kerja")
+    st.caption("Versi 1.2.0 | Standar Evaluasi K3 & Psikososial Kerja")
 
 # =====================================================================
 # KONSTANTA & HELPER VISUALISASI DASHBOARD
@@ -422,7 +411,7 @@ BIDANG_COLOR_MAP = {
 }
 
 def collect_subdimension_items_from_df(df_scope, selected_categories):
-    """Mengumpulkan daftar skor dan kategori risiko sub-dimensi Segmen 1 dari dataframe."""
+    """Mengumpulkan daftar skor dan kategori risiko sub-dimensi dari dataframe."""
     chart_items = []
     tbl_rows = []
     idx = 0
@@ -469,7 +458,7 @@ def collect_subdimension_items_from_df(df_scope, selected_categories):
 
 def build_subdimension_hbar_chart(items, title_text, xaxis_title="Skor Rata-Rata Sub-Bidang (0 - 100)"):
     """
-    Membangun barchart horizontal Plotly untuk sub-dimensi Segmen 1.
+    Membangun barchart horizontal Plotly untuk sub-dimensi.
     - Favorable: Hijau dengan lowered opacity (rgba(34, 197, 94, 0.45))
     - Unfavorable: Merah dengan lowered opacity (rgba(239, 68, 68, 0.45))
     - Batas bar: Bold berwarna abu-abu gelap (#334155, width 2)
@@ -478,7 +467,6 @@ def build_subdimension_hbar_chart(items, title_text, xaxis_title="Skor Rata-Rata
     y_labels = [item["name"] for item in items]
     scores = [item["score"] for item in items]
     
-    # Warna berdasarkan Favorable (Hijau) vs Unfavorable (Merah) dengan opacity diturunkan
     bar_colors = [
         "rgba(34, 197, 94, 0.45)" if item.get("polarity", "Favorable") == "Favorable" else "rgba(239, 68, 68, 0.45)"
         for item in items
@@ -493,7 +481,7 @@ def build_subdimension_hbar_chart(items, title_text, xaxis_title="Skor Rata-Rata
         orientation="h",
         marker=dict(
             color=bar_colors,
-            line=dict(color="#334155", width=2)  # Batas bold abu-abu gelap
+            line=dict(color="#334155", width=2)
         ),
         text=texts,
         textposition="outside",
@@ -502,7 +490,6 @@ def build_subdimension_hbar_chart(items, title_text, xaxis_title="Skor Rata-Rata
         hovertemplate="<b>%{y}</b><br>Skor Rata-Rata: <b>%{x:.1f}</b> / 100<br>Sifat: <b>%{customdata[1]}</b><br>Kategori: <b>%{customdata[0]}</b><br>Status Risiko: %{customdata[2]}<extra></extra>"
     ))
 
-    # Garis batas kategori bold berwarna abu-abu gelap (#334155)
     fig.add_vline(
         x=33.33, line_dash="solid", line_color="#334155", line_width=2.5,
         annotation_text="<b>Batas Rendah (33.33)</b>", annotation_position="top right",
@@ -543,7 +530,7 @@ def build_subdimension_hbar_chart(items, title_text, xaxis_title="Skor Rata-Rata
 # =====================================================================
 categories_list = list(SURVEY_QUESTIONS.keys())
 
-@st.dialog("📊 Analitik Detail: Dimensi Utama Tertinggi", width="large")
+@st.dialog("📊 Analitik Detail: Dimensi Utama", width="large")
 def dialog_top_dimension(dim_key, dim_score, df_scope):
     dim_meta = CATEGORY_METADATA.get(dim_key, {"label": dim_key, "icon": "📁", "desc": "", "short": dim_key})
     st.markdown(f"### {dim_meta.get('icon', '📁')} {dim_meta.get('label', dim_key)}")
@@ -590,7 +577,7 @@ def dialog_top_dimension(dim_key, dim_score, df_scope):
 
     st.markdown("""
     💡 **Rekomendasi Evaluasi K3**:
-    - Dimensi ini memiliki rata-rata tertinggi di organisasi; perhatikan sub-dimensi mana yang paling dominan menggerakkan tingginya skor ini.
+    - Perhatikan sub-dimensi mana yang paling dominan menggerakkan skor dimensi ini.
     - Lakukan penyesuaian berkala pada bidang dengan skor ekstrem agar distribusi beban dan dukungan tetap seimbang.
     """)
 
@@ -802,163 +789,6 @@ def dialog_bidang_top_dimension(bidang_name, dim_key, dim_score, df_scope):
     - Gunakan perbandingan antar bidang untuk mentransfer praktik kerja yang baik (*best practices*) ke unit kerja lain.
     """)
 
-@st.dialog("🚻 Analitik Gender & Ketegangan Kerja (Segmen 2)", width="large")
-def dialog_gender_stress(df_scope):
-    st.markdown("### 🚻 Perbandingan Gejala Kesehatan Mental Berdasarkan Jenis Kelamin")
-    st.caption("Analisis komparatif gejala Depresi, Kecemasan, dan Ketegangan/Stres (DASS-21) antara karyawan Laki-laki dan Perempuan.")
-
-    if "Jenis_Kelamin" in df_scope.columns:
-        gender_data = []
-        for g in ["Laki-laki", "Perempuan"]:
-            gdf = df_scope[df_scope["Jenis_Kelamin"] == g]
-            if not gdf.empty:
-                for dim, col_name in DIMENSION_COLUMNS_SEGMEN2.items():
-                    s_dim = CATEGORY_METADATA_SEGMEN2.get(dim, {}).get("short", dim)
-                    val = round(gdf[col_name].mean(), 1) if col_name in gdf.columns else 0.0
-                    gender_data.append({"Jenis Kelamin": g, "Dimensi": s_dim, "Skor Rata-Rata": val})
-
-        if gender_data:
-            df_g = pd.DataFrame(gender_data)
-            fig_g = px.bar(
-                df_g,
-                x="Dimensi",
-                y="Skor Rata-Rata",
-                color="Jenis Kelamin",
-                barmode="group",
-                color_discrete_map={"Laki-laki": "#3b82f6", "Perempuan": "#ec4899"},
-                text="Skor Rata-Rata"
-            )
-            fig_g.update_traces(textposition="outside", texttemplate="<b>%{y:.1f}</b>")
-            fig_g.update_layout(yaxis=dict(range=[0, 45], title="Skor Rata-Rata (0 - 42)", gridcolor="#f1f5f9"), height=330, margin=dict(l=10, r=10, t=30, b=20))
-            st.plotly_chart(fig_g, use_container_width=True)
-
-        # Distribusi keparahan tingkat ketegangan / stres
-        if "Tingkat_Stress" in df_scope.columns:
-            st.markdown("#### 📊 Distribusi Tingkat Keparahan Ketegangan (Stres) per Gender")
-            col_cg1, col_cg2 = st.columns(2)
-            cat_order = ["Normal", "Ringan", "Sedang", "Berat", "Sangat Berat"]
-            for idx, g in enumerate(["Laki-laki", "Perempuan"]):
-                target_col = col_cg1 if idx == 0 else col_cg2
-                with target_col:
-                    gdf = df_scope[df_scope["Jenis_Kelamin"] == g]
-                    if not gdf.empty:
-                        s_counts = pd.Categorical(gdf["Tingkat_Stress"], categories=cat_order, ordered=True).value_counts().reset_index()
-                        s_counts.columns = ["Tingkat", "Jumlah"]
-                        s_counts = s_counts[s_counts["Jumlah"] > 0]
-                        total_g = int(s_counts["Jumlah"].sum())
-                        fig_g_pie = px.pie(
-                            s_counts,
-                            names="Tingkat",
-                            values="Jumlah",
-                            hole=0.4,
-                            title=f"Ketegangan: {g} ({total_g} pengisi)",
-                            color="Tingkat",
-                            color_discrete_map={"Normal": "#10b981", "Ringan": "#3b82f6", "Sedang": "#f59e0b", "Berat": "#ea580c", "Sangat Berat": "#dc2626"},
-                            category_orders={"Tingkat": cat_order}
-                        )
-                        fig_g_pie.update_traces(textposition="inside", texttemplate="<b>%{label}</b><br>%{value} orang (%{percent})")
-                        fig_g_pie.update_layout(height=280, showlegend=False, margin=dict(l=10, r=10, t=35, b=10))
-                        st.plotly_chart(fig_g_pie, use_container_width=True)
-
-    st.markdown("""
-    💡 **Wawasan Ergonomi & K3 Berbasis Gender**:
-    - Perbedaan skor ketegangan kerja dapat dipengaruhi oleh perbedaan beban ganda (*work-life balance*), karakter pekerjaan fisik/administratif, atau gaya koping stres.
-    - Sediakan program kebugaran mental dan pendampingan psikologi kerja yang inklusif untuk seluruh staf.
-    """)
-
-@st.dialog("🎂 Analitik Demografi Rentang Usia & Beban Mental", width="large")
-def dialog_age_demographics(df_scope):
-    st.markdown("### 🎂 Pola Kesehatan Mental Berdasarkan Kelompok Usia")
-    st.caption("Pemantauan skor akumulatif DASS-21 dan kecenderungan gejala psikologis di setiap rentang usia kerja.")
-
-    if "Rentang_Usia" in df_scope.columns:
-        age_data = []
-        age_order = ["< 25 tahun", "25 - 34 tahun", "35 - 44 tahun", "45 - 54 tahun", "≥ 55 tahun"]
-        for age in age_order:
-            adf = df_scope[df_scope["Rentang_Usia"] == age]
-            if not adf.empty:
-                val_dep = round(adf["Skor_Segmen2_Depresi"].mean(), 1) if "Skor_Segmen2_Depresi" in adf.columns else 0.0
-                val_anx = round(adf["Skor_Segmen2_Kecemasan"].mean(), 1) if "Skor_Segmen2_Kecemasan" in adf.columns else 0.0
-                val_str = round(adf["Skor_Segmen2_Stress"].mean(), 1) if "Skor_Segmen2_Stress" in adf.columns else 0.0
-                val_tot = round(adf["Total_Skor_Segmen2"].mean(), 1) if "Total_Skor_Segmen2" in adf.columns else 0.0
-                age_data.append({
-                    "Rentang Usia": age,
-                    "Total DASS": val_tot,
-                    "Depresi": val_dep,
-                    "Kecemasan": val_anx,
-                    "Stress": val_str,
-                    "Jumlah Pengisi": len(adf)
-                })
-
-        if age_data:
-            df_age = pd.DataFrame(age_data)
-            fig_age = px.bar(
-                df_age,
-                x="Rentang Usia",
-                y="Total DASS",
-                color="Rentang Usia",
-                text="Total DASS",
-                title="Total Akumulasi Skor DASS-21 per Kelompok Usia (0 - 126)"
-            )
-            fig_age.update_traces(textposition="outside", texttemplate="<b>%{y:.1f}</b>")
-            fig_age.update_layout(yaxis=dict(title="Skor Total DASS-21", gridcolor="#f1f5f9"), height=330, showlegend=False, margin=dict(l=10, r=10, t=35, b=20))
-            st.plotly_chart(fig_age, use_container_width=True)
-
-            st.markdown("#### 📋 Tabel Rincian Rata-Rata per Kelompok Usia")
-            st.dataframe(df_age, use_container_width=True, hide_index=True)
-
-    st.markdown("""
-    💡 **Wawasan Adaptasi Usia Kerja**:
-    - **Pekerja Muda (<25 & 25-34 th)**: Kerap menghadapi kecemasan adaptasi karir, kejelasan peran, dan tuntutan kecepatan kerja yang tinggi.
-    - **Pekerja Senior (≥45 th)**: Memerlukan perhatian lebih pada kenyamanan fisik ergonomi dan pemeliharaan kesehatan jangka panjang.
-    """)
-
-@st.dialog("⚡ Analitik Prevalensi Gejala DASS-21 Organisasi", width="large")
-def dialog_dass_prevalence(df_scope):
-    st.markdown("### ⚡ Prevalensi Gejala Kesehatan Mental Kerja Organisasi")
-    st.caption("Proporsi keseluruhan karyawan yang terindikasi Normal vs Bergejala (Ringan, Sedang, Berat, Sangat Berat).")
-
-    dims = ["Depresi", "Kecemasan", "Stress"]
-    prev_summary = []
-    for d in dims:
-        col_t = f"Tingkat_{d}"
-        if col_t in df_scope.columns and not df_scope.empty:
-            total_n = len(df_scope)
-            normal_n = (df_scope[col_t] == "Normal").sum()
-            gejala_n = total_n - normal_n
-            pct_gejala = round((gejala_n / total_n) * 100, 1) if total_n > 0 else 0.0
-            berat_n = (df_scope[col_t].isin(["Berat", "Sangat Berat"])).sum()
-            pct_berat = round((berat_n / total_n) * 100, 1) if total_n > 0 else 0.0
-            prev_summary.append({
-                "Dimensi": d,
-                "Prevalensi Bergejala (%)": pct_gejala,
-                "Jumlah Bergejala": f"{gejala_n} / {total_n}",
-                "Proporsi Berat/Sangat Berat (%)": pct_berat
-            })
-
-    if prev_summary:
-        df_prev = pd.DataFrame(prev_summary)
-        fig_prev = px.bar(
-            df_prev,
-            x="Dimensi",
-            y="Prevalensi Bergejala (%)",
-            color="Dimensi",
-            text="Prevalensi Bergejala (%)",
-            color_discrete_map={"Depresi": "#3b82f6", "Kecemasan": "#f59e0b", "Stress": "#ef4444"},
-            title="Prevalensi Karyawan Terindikasi Gejala (Ringan s/d Sangat Berat)"
-        )
-        fig_prev.update_traces(textposition="outside", texttemplate="<b>%{y:.1f}%</b>")
-        fig_prev.update_layout(yaxis=dict(range=[0, 105], title="Persentase (%)", gridcolor="#f1f5f9"), height=320, showlegend=False, margin=dict(l=10, r=10, t=35, b=20))
-        st.plotly_chart(fig_prev, use_container_width=True)
-
-        st.dataframe(df_prev, use_container_width=True, hide_index=True)
-
-    st.markdown("""
-    💡 **Rekomendasi Intervensi K3 Organisasi**:
-    - Prevalensi gejala merupakan indikator dini untuk mencegah absensi sakit (*sickness absence*) dan kejenuhan kerja.
-    - Jadwalkan sesi relaksasi ergonomi dan evaluasi beban kerja berkala untuk menjaga stabilitas kesehatan mental tim.
-    """)
-
 # =====================================================================
 # FUNGSI RENDER HALAMAN HOOK (RINGKASAN EKSEKUTIF)
 # =====================================================================
@@ -973,7 +803,7 @@ def render_hook_dashboard(df_filtered, df):
         col_cta1, col_cta2 = st.columns([3, 1])
         with col_cta1:
             st.markdown("#### 📊 Ingin Menganalisis Seluruh Grafik & Data Mendalam?")
-            st.write("Buka **Halaman Detail** untuk melihat diagram batang profil 8 dimensi, distribusi per bidang, barchart horizontal sub-bidang, perbandingan filter Segmen 2, serta tabel data responden.")
+            st.write("Buka **Halaman Detail** untuk melihat diagram batang profil 8 dimensi, distribusi per bidang, barchart horizontal sub-bidang, serta tabel data responden.")
         with col_cta2:
             st.markdown("<div style='height: 12px;'></div>", unsafe_allow_html=True)
             if st.button("Buka Halaman Detail ➡️", type="primary", use_container_width=True, key="btn_switch_to_detail"):
@@ -993,18 +823,6 @@ def render_hook_dashboard(df_filtered, df):
     low_dim_meta = CATEGORY_METADATA.get(low_dim, {"label": low_dim, "icon": "📁", "short": low_dim})
     low_dim_level = get_score_level(low_dim_score)
 
-    # Temukan subdimensi tertinggi di dalam dimensi tertinggi ini
-    subs_top_dim = SUBDIMENSIONS_BY_CATEGORY.get(top_dim, [])
-    top_sub_in_dim = None
-    top_sub_in_dim_score = -1.0
-    for s in subs_top_dim:
-        col_s = SUBDIMENSION_COLUMNS.get(s)
-        if col_s and col_s in df_filtered.columns:
-            sc = df_filtered[col_s].mean()
-            if sc > top_sub_in_dim_score:
-                top_sub_in_dim_score = sc
-                top_sub_in_dim = s
-
     # Sub-Dimensi Favorable Tertinggi & Terendah
     sub_avgs = {sub: df_filtered[col].mean() for sub, col in SUBDIMENSION_COLUMNS.items() if col in df_filtered.columns}
     fav_subs = {sub: val for sub, val in sub_avgs.items() if SUBDIMENSION_POLARITY.get(sub) == 'Favorable' and pd.notna(val)}
@@ -1016,7 +834,7 @@ def render_hook_dashboard(df_filtered, df):
     lowest_fav_score = round(fav_subs.get(lowest_fav, 0.0), 1)
     lowest_fav_lbl = SUBDIMENSION_LABELS.get(lowest_fav, {"en": lowest_fav, "id": lowest_fav})
 
-    # 3. Sub-Dimensi Unfavorable Tertinggi (Beban / Risiko)
+    # Sub-Dimensi Unfavorable Tertinggi (Beban / Risiko)
     unfav_subs = {sub: val for sub, val in sub_avgs.items() if SUBDIMENSION_POLARITY.get(sub) == 'Unfavorable' and pd.notna(val)}
     top_unfav = max(unfav_subs, key=unfav_subs.get) if unfav_subs else list(SUBDIMENSION_COLUMNS.keys())[0]
     top_unfav_score = round(unfav_subs.get(top_unfav, 0.0), 1)
@@ -1088,55 +906,6 @@ def render_hook_dashboard(df_filtered, df):
                         "color": b_color
                     })
 
-    # Gender & Ketegangan (Stres)
-    if "Jenis_Kelamin" in df_filtered.columns and "Skor_Segmen2_Stress" in df_filtered.columns:
-        gender_stress = df_filtered.groupby("Jenis_Kelamin")["Skor_Segmen2_Stress"].mean().dropna()
-        if not gender_stress.empty:
-            hi_gender = gender_stress.idxmax()
-            hi_gender_val = round(gender_stress.max(), 1)
-            low_gender = gender_stress.idxmin()
-            low_gender_val = round(gender_stress.min(), 1)
-            gender_tag_txt = f"{hi_gender}: {hi_gender_val} / 42"
-            gender_desc_txt = f"Responden <b>{hi_gender}</b> mencatat rata-rata ketegangan lebih tinggi ({hi_gender_val}) dibanding {low_gender} ({low_gender_val})."
-        else:
-            gender_tag_txt = "Belum Ada Data"
-            gender_desc_txt = "-"
-    else:
-        gender_tag_txt = "Belum Ada Data"
-        gender_desc_txt = "-"
-
-    # Demografi Usia & Total DASS
-    if "Rentang_Usia" in df_filtered.columns and "Total_Skor_Segmen2" in df_filtered.columns:
-        age_dass = df_filtered.groupby("Rentang_Usia")["Total_Skor_Segmen2"].mean().dropna()
-        if not age_dass.empty:
-            hi_age = age_dass.idxmax()
-            hi_age_val = round(age_dass.max(), 1)
-            age_tag_txt = f"{hi_age}"
-            age_desc_txt = f"Kelompok umur <b>{hi_age}</b> menunjukkan akumulasi skor DASS-21 tertinggi (rata-rata: <b>{hi_age_val}</b>/126)."
-        else:
-            age_tag_txt = "Belum Ada Data"
-            age_desc_txt = "-"
-    else:
-        age_tag_txt = "Belum Ada Data"
-        age_desc_txt = "-"
-
-    # Prevalensi Gejala DASS-21
-    dass_prev_counts = {}
-    for d in ["Depresi", "Kecemasan", "Stress"]:
-        col_t = f"Tingkat_{d}"
-        if col_t in df_filtered.columns:
-            tot_n = len(df_filtered)
-            norm_n = (df_filtered[col_t] == "Normal").sum()
-            dass_prev_counts[d] = round(((tot_n - norm_n) / tot_n) * 100, 1) if tot_n > 0 else 0.0
-    if dass_prev_counts:
-        top_prev_d = max(dass_prev_counts, key=dass_prev_counts.get)
-        top_prev_v = dass_prev_counts[top_prev_d]
-        prev_tag_txt = f"{top_prev_d}: {top_prev_v}%"
-        prev_desc_txt = f"Dimensi <b>{top_prev_d}</b> memiliki persentase karyawan terindikasi gejala tertinggi di organisasi."
-    else:
-        prev_tag_txt = "Belum Ada Data"
-        prev_desc_txt = "-"
-
     # --- BAGIAN 1: KARTU HIGHLIGHT PSIKOSOSIAL KERJA ---
     st.markdown("#### 🏆 Highlight Faktor Psikososial Kerja")
     col_h1, col_h2, col_h3, col_h4, col_h5 = st.columns(5)
@@ -1155,7 +924,7 @@ def render_hook_dashboard(df_filtered, df):
             if st.button("🔍 Analitik", key="btn_hk_top_dim", use_container_width=True):
                 dialog_top_dimension(top_dim, top_dim_score, df_filtered)
 
-    # 2. Dimensi Terendah (KARTU BARU)
+    # 2. Dimensi Terendah
     with col_h2:
         with st.container(border=True):
             st.markdown(f"""
@@ -1211,9 +980,9 @@ def render_hook_dashboard(df_filtered, df):
             if st.button("🔍 Analitik", key="btn_hk_low_fav", use_container_width=True):
                 dialog_lowest_favorable(lowest_fav, lowest_fav_score, df_filtered)
     
-    # Rincian Sub-Dimensi Tertinggi per Dimensi Utama (Segmen 1)
+    # Rincian Sub-Dimensi Tertinggi per Dimensi Utama
     with st.expander("📌 **Rincian Sub-Dimensi Tertinggi dari Setiap Dimensi Utama (8 Dimensi)**", expanded=True):
-        st.caption("Pendorong skor tertinggi di dalam masing-masing dari 8 dimensi psikososial Segmen 1.")
+        st.caption("Pendorong skor tertinggi di dalam masing-masing dari 8 dimensi psikososial.")
 
         grid_cols = st.columns(4)
         for idx, item in enumerate(highest_sub_per_category):
@@ -1253,7 +1022,7 @@ def render_hook_dashboard(df_filtered, df):
 
     # --- BAGIAN 2: KARTU HIGHLIGHT DIMENSI TERTINGGI PER BIDANG KERJA ---
     st.markdown("#### 🏢 Dimensi Tertinggi Berdasarkan Bidang Kerja")
-    st.caption("Dimensi faktor psikososial Segmen 1 yang mencatat rata-rata skor tertinggi pada masing-masing unit/bidang kerja.")
+    st.caption("Dimensi faktor psikososial yang mencatat rata-rata skor tertinggi pada masing-masing unit/bidang kerja.")
 
     if top_dim_per_bidang:
         num_bidang = len(top_dim_per_bidang)
@@ -1278,54 +1047,10 @@ def render_hook_dashboard(df_filtered, df):
     else:
         st.info("Belum ada data bidang kerja pada filter ini.")
 
-    st.markdown("<div style='height: 18px;'></div>", unsafe_allow_html=True)
-
-    # --- BAGIAN 3: KARTU HIGHLIGHT KESEHATAN MENTAL & DEMOGRAFI ---
-    st.markdown("#### 🌿 Highlight Segmen 2: Kesehatan Mental Kerja & Demografi (DASS-21)")
-    col_dh1, col_dh2, col_dh3 = st.columns(3)
-
-    with col_dh1:
-        with st.container(border=True):
-            st.markdown(f"""
-            <div style="min-height: 125px; margin-bottom: 8px;">
-                <span class="hook-tag hook-tag-purple">🚻 Demografi Gender</span>
-                <div class="hook-val" style="font-size:20px;">{gender_tag_txt}</div>
-                <div class="hook-title">Gejala Ketegangan (Stres Kerja)</div>
-                <div class="hook-text">{gender_desc_txt}</div>
-            </div>
-            """, unsafe_allow_html=True)
-            if st.button("🔍 Buka Analitik Gender & Ketegangan", key="btn_hk_gender", use_container_width=True):
-                dialog_gender_stress(df_filtered)
-
-    with col_dh2:
-        with st.container(border=True):
-            st.markdown(f"""
-            <div style="min-height: 125px; margin-bottom: 8px;">
-                <span class="hook-tag hook-tag-blue">🎂 Demografi Usia</span>
-                <div class="hook-val" style="font-size:20px;">{age_tag_txt}</div>
-                <div class="hook-title">Kelompok Usia Paling Berisiko Gejala</div>
-                <div class="hook-text">{age_desc_txt}</div>
-            </div>
-            """, unsafe_allow_html=True)
-            if st.button("🔍 Buka Analitik Demografi Usia", key="btn_hk_age", use_container_width=True):
-                dialog_age_demographics(df_filtered)
-
-    with col_dh3:
-        with st.container(border=True):
-            st.markdown(f"""
-            <div style="min-height: 125px; margin-bottom: 8px;">
-                <span class="hook-tag hook-tag-red">⚡ Prevalensi Tertinggi</span>
-                <div class="hook-val" style="font-size:20px;">{prev_tag_txt}</div>
-                <div class="hook-title">Prevalensi Gejala DASS-21 Terbanyak</div>
-                <div class="hook-text">{prev_desc_txt}</div>
-            </div>
-            """, unsafe_allow_html=True)
-            if st.button("🔍 Buka Analitik Prevalensi", key="btn_hk_prev", use_container_width=True):
-                dialog_dass_prevalence(df_filtered)
-
     st.markdown("<div style='height: 24px;'></div>", unsafe_allow_html=True)
 
-total_steps = len(categories_list) + 2  # Step 0: Biodata, 1-8: Kategori, 9: Review, 10: Hasil
+# Total langkah: Step 0 (Biodata), Step 1-8 (8 Dimensi), Step 9 (Tinjau & Kirim), Step 10 (Selesai)
+total_steps = len(categories_list) + 2
 
 if menu == "📝 Form Survei":
     
@@ -1357,7 +1082,7 @@ if menu == "📝 Form Survei":
             1. **Sifat Partisipasi Sukarela**: Partisipasi Anda dalam survei ini sepenuhnya bersifat **sukarela**. Anda berhak untuk menolak berpartisipasi atau menghentikan pengisian kapan saja tanpa dampak negatif maupun sanksi apa pun.
             2. **Jaminan Kerahasiaan & Anonimitas**: Seluruh data dan jawaban yang Anda berikan bersifat **rahasia**. Identitas nama dapat diisi secara anonim / menggunakan inisial. Laporan dan analisis survei disajikan secara **agregat (kelompok)**, bukan untuk evaluasi kinerja personal individu.
             3. **Tujuan Penggunaan Data**: Data yang terkumpul hanya akan digunakan untuk kepentingan evaluasi organisasi, pengembangan program Keselamatan dan Kesehatan Kerja (K3), serta perbaikan iklim lingkungan kerja.
-            4. **Waktu Pengisian**: Kuesioner ini dirancang ringkas dengan estimasi waktu pengisian sekitar **15 – 20 menit**.
+            4. **Waktu Pengisian**: Kuesioner ini dirancang ringkas dengan estimasi waktu pengisian sekitar **10 – 15 menit**.
             5. **Objektivitas Respon**: Tidak ada penilaian benar atau salah. Kami sangat mengharapkan jawaban yang paling menggambarkan kondisi dan pengalaman kerja nyata Anda.
             """)
 
@@ -1387,7 +1112,7 @@ if menu == "📝 Form Survei":
     # STEP 0: PENGISIAN DATA DIRI & BIDANG
     # -------------------------------------------------------------
     elif curr_step == 0:
-        st.markdown("### 👤 Langkah 1 dari 11: Pengisian Data Diri & Asal Bidang")
+        st.markdown("### 👤 Langkah 1 dari 10: Pengisian Data Diri & Asal Bidang")
         st.info("ℹ️ **Seluruh kolom isian bertanda bintang (*) wajib diisi**. Untuk identitas nama, Anda dapat menggunakan nama lengkap, inisial, atau nama samaran jika ingin menjaga kerahasiaan.")
 
         with st.container(border=True):
@@ -1460,14 +1185,18 @@ if menu == "📝 Form Survei":
                     )
 
             with col2:
-                usia_options = ["< 25 tahun", "25 - 34 tahun", "35 - 44 tahun", "45 - 54 tahun", "≥ 55 tahun"]
-                cur_usia = st.session_state["biodata"].get("usia", "")
-                usia_idx = usia_options.index(cur_usia) if cur_usia in usia_options else None
-                usia_input = st.selectbox(
-                    "Rentang Usia *",
-                    options=usia_options,
-                    index=usia_idx,
-                    placeholder="-- Pilih Rentang Usia * --"
+                raw_usia = st.session_state["biodata"].get("usia")
+                try:
+                    usia_val = int(raw_usia) if raw_usia is not None and str(raw_usia).strip() != "" else None
+                except (ValueError, TypeError):
+                    usia_val = None
+                usia_input = st.number_input(
+                    "Usia (Tahun) *",
+                    min_value=17,
+                    max_value=80,
+                    value=usia_val,
+                    placeholder="Contoh: 30",
+                    step=1
                 )
                 masa_kerja_options = ["< 1 tahun", "1 - 3 tahun", "4 - 10 tahun", "> 10 tahun"]
                 cur_mk = st.session_state["biodata"].get("masa_kerja", "")
@@ -1520,8 +1249,8 @@ if menu == "📝 Form Survei":
                     errors.append("Berat Badan (kg) wajib diisi.")
                 if tb_input is None:
                     errors.append("Tinggi Badan (cm) wajib diisi.")
-                if not usia_input:
-                    errors.append("Rentang Usia wajib dipilih.")
+                if usia_input is None:
+                    errors.append("Usia (Tahun) wajib diisi.")
                 if not masa_kerja_input:
                     errors.append("Masa Kerja wajib dipilih.")
                 if not jabatan_input:
@@ -1536,7 +1265,7 @@ if menu == "📝 Form Survei":
                     st.session_state["biodata"]["bidang"] = selected_bidang
                     st.session_state["biodata"]["nama"] = nama_input.strip()
                     st.session_state["biodata"]["gender"] = gender_input
-                    st.session_state["biodata"]["usia"] = usia_input
+                    st.session_state["biodata"]["usia"] = int(usia_input)
                     st.session_state["biodata"]["masa_kerja"] = masa_kerja_input
                     st.session_state["biodata"]["jabatan"] = jabatan_input
                     st.session_state["biodata"]["riwayat_penyakit"] = riwayat_input
@@ -1546,7 +1275,6 @@ if menu == "📝 Form Survei":
                     st.session_state["biodata"]["status_perkawinan"] = status_perkawinan_input
                     st.session_state["step"] = 1
                     st.rerun()
-
 
     # -------------------------------------------------------------
     # STEP 1 s/d 8: PENGISIAN 8 KATEGORI SURVEI
@@ -1563,13 +1291,13 @@ if menu == "📝 Form Survei":
         questions = SURVEY_QUESTIONS[category_key]
 
         # Progress bar
-        progress_val = int((curr_step / 10) * 100)
-        st.progress(progress_val, text=f"Segmen 1 (Langkah {curr_step + 1} dari 11): {meta['label']} ({progress_val}% Selesai)")
+        progress_val = int((curr_step / 9) * 100)
+        st.progress(progress_val, text=f"Langkah {curr_step + 1} dari 10: {meta['label']} ({progress_val}% Selesai)")
 
         # Section Header
-        answered_in_cat = sum(1 for q in questions if (st.session_state.get(f"q_{q['id']}") is not None and str(st.session_state.get(f"q_{q['id']}")).strip() != "") or (st.session_state["answers"].get(q["id"]) is not None and str(st.session_state["answers"].get(q["id"])).strip() != ""))
+        answered_in_cat = sum(1 for q in questions if st.session_state["answers"].get(q["id"]) is not None and str(st.session_state["answers"].get(q["id"])).strip() != "")
 
-        st.markdown(f"### {meta['icon']} Segmen 1 - Bagian {curr_step}: {meta['label']}")
+        st.markdown(f"### {meta['icon']} Bagian {curr_step}: {meta['label']}")
         st.caption(f"{meta['desc']} (Total: {len(questions)} butir pertanyaan • **{answered_in_cat} dari {len(questions)}** telah dijawab)")
         st.divider()
 
@@ -1586,8 +1314,12 @@ if menu == "📝 Form Survei":
             # Ambil nilai tersimpan atau nilai terkini dari state
             val_in_state = st.session_state.get(f"q_{qid}")
             if val_in_state is not None:
-                saved_val = val_in_state
-                st.session_state["answers"][qid] = val_in_state
+                if isinstance(val_in_state, list):
+                    saved_val = ", ".join(val_in_state) if val_in_state else None
+                else:
+                    saved_val = val_in_state
+                if saved_val:
+                    st.session_state["answers"][qid] = saved_val
             else:
                 saved_val = st.session_state["answers"].get(qid, None)
 
@@ -1603,17 +1335,17 @@ if menu == "📝 Form Survei":
                 """, unsafe_allow_html=True)
 
             # Special case for 5M follow-up questions in Konflik & Perilaku Ofensif
-            # If the preceding question was 'Tidak ada sama sekali', skip/auto-fill 5M
+            # If the preceding question was 'Tidak sama sekali', skip/auto-fill 5M
             is_5m_skipped = False
             if code == "5M":
-                # Find previous question id
                 prev_idx = idx - 2
                 if prev_idx >= 0:
                     prev_q = questions[prev_idx]
                     prev_ans = st.session_state["answers"].get(prev_q["id"])
-                    if prev_ans == "Tidak ada sama sekali":
+                    if prev_ans in ("Tidak sama sekali", "Tidak ada sama sekali"):
                         is_5m_skipped = True
-                        st.session_state["answers"][qid] = "Tidak ada"
+                        st.session_state["answers"][qid] = "Tidak Ada"
+                        saved_val = "Tidak Ada"
 
             is_answered = is_5m_skipped or (saved_val is not None and str(saved_val).strip() != "")
             card_class = "question-card answered" if is_answered else "question-card"
@@ -1638,19 +1370,25 @@ if menu == "📝 Form Survei":
                 """, unsafe_allow_html=True)
 
                 if is_5m_skipped:
-                    st.info("ℹ️ Pertanyaan ini otomatis dilewati karena pada pertanyaan sebelumnya Anda memilih 'Tidak ada sama sekali'.")
+                    st.info("ℹ️ Pertanyaan ini otomatis diisi 'Tidak Ada' karena pada pertanyaan sebelumnya Anda memilih 'Tidak sama sekali'.")
                 elif code == "5M":
                     options = get_question_options(code)
-                    cur_idx = options.index(saved_val) if saved_val in options else None
-                    sel_ans = st.selectbox(
-                        "Pilih pihak yang bersangkutan: *",
+                    default_list = []
+                    if saved_val:
+                        if isinstance(saved_val, list):
+                            default_list = [x for x in saved_val if x in options]
+                        else:
+                            parts = [p.strip() for p in str(saved_val).split(",")]
+                            default_list = [p for p in parts if p in options]
+                    sel_ans = st.multiselect(
+                        "Pilih pihak yang bersangkutan (dapat memilih lebih dari satu): *",
                         options=options,
-                        index=cur_idx,
+                        default=default_list,
                         placeholder="-- Pilih pihak yang bersangkutan * --",
                         key=f"q_{qid}"
                     )
-                    if sel_ans is not None:
-                        st.session_state["answers"][qid] = sel_ans
+                    if sel_ans:
+                        st.session_state["answers"][qid] = ", ".join(sel_ans)
                     else:
                         st.session_state["answers"].pop(qid, None)
                 elif code == "8":
@@ -1669,7 +1407,6 @@ if menu == "📝 Form Survei":
                         st.session_state["answers"].pop(qid, None)
                 else:
                     options = get_question_options(code)
-                    # Radio option
                     cur_idx = None
                     if saved_val in options:
                         cur_idx = options.index(saved_val)
@@ -1697,9 +1434,8 @@ if menu == "📝 Form Survei":
                 st.rerun()
 
         with col_next:
-            next_label = "Lanjut ke Segmen 2 (Gambaran Aspek Emosional dan Psikologis) ➡️" if curr_step == len(categories_list) else "Selanjutnya ➡️"
+            next_label = "Tinjau & Kirim ➡️" if curr_step == len(categories_list) else "Selanjutnya ➡️"
             if st.button(next_label, type="primary", use_container_width=True):
-                # Validasi kelengkapan pertanyaan di bagian ini
                 missing = [q["id"] for q in questions if q["id"] not in st.session_state["answers"] or st.session_state["answers"][q["id"]] is None or str(st.session_state["answers"][q["id"]]).strip() == ""]
                 if missing:
                     idx_map = {q["id"]: i for i, q in enumerate(questions, 1)}
@@ -1712,131 +1448,11 @@ if menu == "📝 Form Survei":
                     st.rerun()
 
     # -------------------------------------------------------------
-    # STEP 9: PENGISIAN SEGMEN 2 (KESEHATAN MENTAL - DASS-21)
+    # STEP 9: RINGKASAN & KONFIRMASI PENGIRIMAN
     # -------------------------------------------------------------
     elif curr_step == 9:
-        st.progress(90, text="Langkah 10 dari 11: Segmen 2 - Skala Aspek Emosional dan Psikologis (90% Selesai)")
-
-        st.markdown("""
-        <div style="background: linear-gradient(135deg, #1e1b4b 0%, #312e81 50%, #4338ca 100%); color: white; padding: 22px 26px; border-radius: 14px; margin-bottom: 20px; box-shadow: 0 8px 20px -4px rgba(49, 46, 129, 0.3);">
-            <h2 style="color: white; margin: 0 0 8px 0; font-size: 22px;">🌿 Segmen 2: Gambaran Aspek Emosional dan Psikologis (DASS-21)</h2>
-            <p style="color: #c7d2fe; margin: 0; font-size: 14px;">
-                Segmen ini bertujuan untuk memetakan kondisi kesejahteraan emosional dan kesehatan mental dengan instrumen baku DASS-21.
-            </p>
-        </div>
-        """, unsafe_allow_html=True)
-
-        with st.container(border=True):
-            st.markdown("#### 📌 Petunjuk Pengisian Segmen 2:")
-            st.markdown("""
-            Bacalah setiap butir pernyataan di bawah ini dan pilih salah satu pilihan yang **paling menggambarkan kondisi atau perasaan yang Anda alami selama 1 (satu) minggu terakhir**.
-            
-            **Ketentuan Penilaian (Skala Likert 4 Rentang):**
-            * **0** = **Tidak sesuai dengan diri saya** *(tidak pernah atau tidak dialami sama sekali)*
-            * **1** = **Sesuai dengan diri pada tingkat tertentu** *(kadang-kadang atau dalam tingkat ringan)*
-            * **2** = **Sesuai dengan diri saya pada tingkat yang cukup besar** *(sering atau dalam taraf cukup besar)*
-            * **3** = **Sangat sesuai dengan diri saya** *(hampir setiap waktu atau dalam taraf sangat besar)*
-            """)
-
-        st.divider()
-
-        # Render 3 Dimensi: Depresi, Kecemasan, Stress
-        for dim_key, questions in SURVEY_QUESTIONS_SEGMEN2.items():
-            dim_meta = CATEGORY_METADATA_SEGMEN2.get(dim_key, {"label": dim_key, "icon": "📝", "desc": ""})
-            
-            # Hitung jumlah butir yang telah dijawab di dimensi ini
-            ans_dim_cnt = sum(1 for q in questions if (st.session_state.get(f"q_seg2_{q['id']}") is not None and str(st.session_state.get(f"q_seg2_{q['id']}")).strip() != "") or (st.session_state["answers_segmen2"].get(q["id"]) is not None and str(st.session_state["answers_segmen2"].get(q["id"])).strip() != ""))
-            st.markdown(f"### {dim_meta['icon']} Dimensi {dim_meta['label']}")
-            st.caption(f"{dim_meta['desc']} (Total: {len(questions)} butir • **{ans_dim_cnt} dari {len(questions)}** telah dijawab)")
-
-            for idx, q in enumerate(questions, 1):
-                qid = q["id"]
-                q_text = q["text"]
-                
-                # Cek status jawaban saat ini
-                val_in_state = st.session_state.get(f"q_seg2_{qid}")
-                if val_in_state is not None:
-                    saved_val = val_in_state
-                    st.session_state["answers_segmen2"][qid] = val_in_state
-                else:
-                    saved_val = st.session_state["answers_segmen2"].get(qid, None)
-
-                is_answered = bool(saved_val is not None and str(saved_val).strip() != "")
-                card_class = "question-card answered" if is_answered else "question-card"
-                status_badge = (
-                    '<span class="status-badge-answered">✓ Sudah Dijawab</span>'
-                    if is_answered
-                    else '<span class="status-badge-unanswered">⏳ Belum Dijawab</span>'
-                )
-
-                with st.container():
-                    st.markdown(f"""
-                    <div class="{card_class}">
-                        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px;">
-                            <div>
-                                <span class="question-id-badge">{qid}</span>
-                                <span style="font-size: 11.5px; color: #64748b; font-weight: 600; margin-left: 6px;">• {dim_key}</span>
-                            </div>
-                            {status_badge}
-                        </div>
-                        <div class="question-text">{idx}. {q_text} <span style="color:#ef4444;">*</span></div>
-                    </div>
-                    """, unsafe_allow_html=True)
-
-                    cur_idx = None
-                    if saved_val in SEGMEN2_OPTIONS:
-                        cur_idx = SEGMEN2_OPTIONS.index(saved_val)
-
-                    sel_ans = st.radio(
-                        "Pilihan Jawaban: *",
-                        options=SEGMEN2_OPTIONS,
-                        index=cur_idx,
-                        key=f"q_seg2_{qid}",
-                        horizontal=True
-                    )
-
-                    if sel_ans is not None:
-                        st.session_state["answers_segmen2"][qid] = sel_ans
-                    else:
-                        st.session_state["answers_segmen2"].pop(qid, None)
-
-                st.markdown("<div style='height: 6px;'></div>", unsafe_allow_html=True)
-
-            st.markdown("<div style='height: 16px;'></div>", unsafe_allow_html=True)
-
-        st.divider()
-        col_prev, col_next = st.columns([1, 1])
-        with col_prev:
-            if st.button("⬅️ Kembali ke Segmen 1 (Bagian 8)", use_container_width=True):
-                st.session_state["step"] = 8
-                st.rerun()
-
-        with col_next:
-            if st.button("Tinjau & Kirim ➡️", type="primary", use_container_width=True):
-                # Validasi kelengkapan semua 21 butir Segmen 2
-                missing = []
-                for dim_key, qs in SURVEY_QUESTIONS_SEGMEN2.items():
-                    for q in qs:
-                        val = st.session_state["answers_segmen2"].get(q["id"])
-                        if val is None or str(val).strip() == "":
-                            missing.append(q["id"])
-
-                if missing:
-                    idx_map2 = {q["id"]: f"No. {i} ({q['id']})" for qs in SURVEY_QUESTIONS_SEGMEN2.values() for i, q in enumerate(qs, 1)}
-                    missing_num_str = ", ".join([idx_map2.get(m, m) for m in missing[:5]])
-                    if len(missing) > 5:
-                        missing_num_str += f" dan {len(missing) - 5} butir lainnya"
-                    st.warning(f"⚠️ Masih ada **{len(missing)} butir pertanyaan** pada Segmen 2 yang belum dijawab ({missing_num_str}). Seluruh pertanyaan wajib diisi sebelum melanjutkan.")
-                else:
-                    st.session_state["step"] = 10
-                    st.rerun()
-
-    # -------------------------------------------------------------
-    # STEP 10: RINGKASAN & KONFIRMASI PENGIRIMAN
-    # -------------------------------------------------------------
-    elif curr_step == 10:
-        st.markdown("### 📋 Langkah 11: Tinjau dan Kirim Jawaban Survei")
-        st.info("Seluruh pertanyaan Segmen 1 dan Segmen 2 telah berhasil diisi. Silakan periksa ringkasan data sebelum menekan tombol Kirim.")
+        st.markdown("### 📋 Langkah 10 dari 10: Tinjau dan Kirim Jawaban Survei")
+        st.info("Seluruh pertanyaan survei telah berhasil diisi. Silakan periksa ringkasan data sebelum menekan tombol Kirim.")
 
         col1, col2 = st.columns([1, 1])
         with col1:
@@ -1845,7 +1461,7 @@ if menu == "📝 Form Survei":
                 st.write(f"**Asal Bidang:** `{st.session_state['biodata']['bidang']}`")
                 st.write(f"**Nama / Inisial:** {st.session_state['biodata']['nama']}")
                 st.write(f"**Jenis Kelamin:** {st.session_state['biodata']['gender']}")
-                st.write(f"**Rentang Usia:** {st.session_state['biodata']['usia']}")
+                st.write(f"**Usia:** {st.session_state['biodata']['usia']} tahun")
                 st.write(f"**Masa Kerja:** {st.session_state['biodata']['masa_kerja']}")
                 st.write(f"**Posisi / Jabatan:** {st.session_state['biodata']['jabatan']}")
                 st.write(f"**Riwayat Penyakit:** {st.session_state['biodata']['riwayat_penyakit']}" + (f" ({st.session_state['biodata']['nama_penyakit']})" if st.session_state['biodata']['riwayat_penyakit'] == 'Ya' else ""))
@@ -1857,42 +1473,34 @@ if menu == "📝 Form Survei":
                 st.markdown("#### 📊 Kelengkapan Pengisian")
                 total_q1 = sum(len(qs) for qs in SURVEY_QUESTIONS.values())
                 answered_q1 = len(st.session_state["answers"])
-                total_q2 = sum(len(qs) for qs in SURVEY_QUESTIONS_SEGMEN2.values())
-                answered_q2 = len(st.session_state["answers_segmen2"])
                 
-                col_k1, col_k2 = st.columns(2)
-                with col_k1:
-                    st.metric("Segmen 1 (Psikososial)", f"{answered_q1} / {total_q1}", "100% Lengkap")
-                with col_k2:
-                    st.metric("Segmen 2 (DASS-21)", f"{answered_q2} / {total_q2}", "100% Lengkap")
-                st.caption("Kedua segmen kuesioner siap diproses dan dikirimkan secara aman.")
+                st.metric("Butir Pertanyaan Survei", f"{answered_q1} / {total_q1}", "100% Lengkap")
+                st.caption("Seluruh jawaban kuesioner siap diproses dan dikirimkan secara aman.")
 
         st.markdown("<div style='height: 16px;'></div>", unsafe_allow_html=True)
         col_back, col_submit = st.columns([1, 2])
         with col_back:
-            if st.button("⬅️ Kembali Periksa Jawaban Segmen 2", use_container_width=True):
-                st.session_state["step"] = 9
+            if st.button("⬅️ Kembali Periksa Jawaban", use_container_width=True):
+                st.session_state["step"] = len(categories_list)
                 st.rerun()
 
         with col_submit:
             if st.button("🚀 Kirim Jawaban Survei Sekarang", type="primary", use_container_width=True):
-                # Double check all inputs are complete
                 missing_q1 = [q["id"] for qs in SURVEY_QUESTIONS.values() for q in qs if q["id"] not in st.session_state["answers"] or st.session_state["answers"][q["id"]] is None or str(st.session_state["answers"][q["id"]]).strip() == ""]
-                missing_q2 = [q["id"] for qs in SURVEY_QUESTIONS_SEGMEN2.values() for q in qs if q["id"] not in st.session_state["answers_segmen2"] or st.session_state["answers_segmen2"][q["id"]] is None or str(st.session_state["answers_segmen2"][q["id"]]).strip() == ""]
                 
-                if missing_q1 or missing_q2:
+                if missing_q1:
                     st.error("⚠️ Terdapat butir pertanyaan yang belum terisi lengkap. Mohon periksa kembali kuesioner Anda sebelum mengirim.")
                 else:
                     with st.spinner("Menyimpan jawaban ke database..."):
-                        res = save_survey_response(st.session_state["biodata"], st.session_state["answers"], st.session_state["answers_segmen2"])
+                        res = save_survey_response(st.session_state["biodata"], st.session_state["answers"])
                         st.session_state["submission_result"] = res
-                        st.session_state["step"] = 11
+                        st.session_state["step"] = 10
                         st.rerun()
 
     # -------------------------------------------------------------
-    # STEP 11: HALAMAN TERIMA KASIH (SELESAI PENGISIAN)
+    # STEP 10: HALAMAN TERIMA KASIH (SELESAI PENGISIAN)
     # -------------------------------------------------------------
-    elif curr_step == 11:
+    elif curr_step == 10:
         res = st.session_state["submission_result"]
         st.balloons()
 
@@ -1902,7 +1510,7 @@ if menu == "📝 Form Survei":
             <div style="font-size: 56px; margin-bottom: 10px;">🎉</div>
             <h2 style="color: white; margin: 0 0 10px 0; font-size: 26px; font-weight: 700;">Terima Kasih Atas Partisipasi Anda!</h2>
             <p style="color: #ecfdf5; font-size: 15.5px; margin: 0 auto; max-width: 680px; line-height: 1.6;">
-                Jawaban kuesioner Anda untuk <b>Segmen 1 (Faktor Psikososial Kerja)</b> dan <b>Segmen 2 (Kesehatan Mental Kerja)</b> telah berhasil dikirim dan tersimpan dengan aman ke dalam sistem database.
+                Jawaban kuesioner Anda pada <b>Survei Faktor Psikososial dan Stress Kerja</b> telah berhasil dikirim dan tersimpan dengan aman ke dalam sistem database.
             </p>
         </div>
         """, unsafe_allow_html=True)
@@ -1947,12 +1555,11 @@ if menu == "📝 Form Survei":
         with st.container(border=True):
             st.markdown("#### ℹ️ Catatan & Informasi untuk Responden")
             st.markdown("""
-            * 🛡️ **Kerahasiaan & Anonimitas Terjamin**:
-              Seluruh data, respon, dan jawaban yang Anda berikan bersifat **rahasia dan anonim**. Data diolah secara agregat (kelompok) oleh tim pengkaji K3 dan Ergonomi untuk mengevaluasi iklim lingkungan kerja organisasi, bukan untuk evaluasi kinerja personal individu.
-            * 🤝 **Apresiasi Atas Kontribusi Nyata Anda**:
-              Partisipasi jujur dan objektif Anda sangat berharga dalam membantu organisasi mengidentifikasi potensi risiko beban kerja dan tuntutan psikososial, serta merumuskan program perbaikan lingkungan kerja yang lebih aman, nyaman, dan sehat.
-            * 🌿 **Dukungan Kesejahteraan & Layanan K3**:
-              Bina Pengujian K3 senantiasa berkomitmen untuk mendukung kesejahteraan dan keselamatan seluruh pegawai. Apabila Anda memerlukan informasi lebih lanjut mengenai kenyamanan ergonomi atau konsultasi kesehatan kerja, silakan hubungi tim Keselamatan dan Kesehatan Kerja (K3).
+            Terima kasih atas partisipasi Bapak/Ibu dalam kegiatan Survei Pemetaan Faktor Psikososial Pegawai di lingkungan Direktorat Bina Pengujian Keselamatan dan Kesehatan Kerja, Kementerian Ketenagakerjaan. Kegiatan ini bertujuan untuk memperoleh gambaran objektif mengenai kondisi lingkungan kerja serta aspek psikososial pegawai seperti tuntutan pekerjaan, dukungan rekan kerja dan pimpinan, serta dinamika organisasi, yang selanjutnya akan digunakan sebagai dasar perumusan kebijakan dan program pengendalian faktor psikososial.
+
+            Seluruh data dan jawaban yang Bapak/Ibu berikan dijaga kerahasiaannya, bersifat anonim, dan tidak digunakan untuk penilaian kinerja individu. Hasil survei ini akan diolah serta dianalisis secara agregat (kelompok) dan hanya dimanfaatkan untuk kepentingan evaluasi lingkungan kerja serta pengembangan organisasi.
+
+            Partisipasi Bapak/Ibu sangat berarti dalam mendukung komitmen Direktorat Bina Pengujian Keselamatan dan Kesehatan Kerja untuk menciptakan tempat kerja yang aman, sehat, nyaman, dan produktif, serta menjadi bagian dari upaya bersama membangun budaya K3 yang peduli terhadap kesejahteraan psikososial seluruh pegawai.
             """)
             st.caption(f"Status Sistem: {storage_info}")
 
@@ -1965,7 +1572,6 @@ if menu == "📝 Form Survei":
                 st.session_state["consent_given"] = False
                 st.session_state["step"] = 0
                 st.session_state["answers"] = {}
-                st.session_state["answers_segmen2"] = {}
                 st.session_state["submission_result"] = None
                 st.rerun()
 
@@ -2041,12 +1647,30 @@ elif menu == "📊 Dashboard Hasil Survei":
             )
 
         with col_f3:
-            all_usia = list(df["Rentang_Usia"].dropna().unique()) if "Rentang_Usia" in df.columns else []
-            selected_usia_filter = st.multiselect(
-                "Filter Rentang Usia:",
-                options=all_usia,
-                default=all_usia
-            )
+            age_col = "Usia" if "Usia" in df.columns else ("Rentang_Usia" if "Rentang_Usia" in df.columns else None)
+            selected_age_range = None
+            selected_usia_filter = None
+            if age_col:
+                age_numeric = pd.to_numeric(df[age_col], errors="coerce")
+                if age_numeric.notna().any():
+                    min_age = int(age_numeric.min())
+                    max_age = int(age_numeric.max())
+                    if min_age < max_age:
+                        selected_age_range = st.slider(
+                            "Filter Usia (Tahun):",
+                            min_value=min_age,
+                            max_value=max_age,
+                            value=(min_age, max_age)
+                        )
+                    else:
+                        st.caption(f"Filter Usia: **{min_age} Tahun**")
+                else:
+                    all_usia = list(df[age_col].dropna().unique())
+                    selected_usia_filter = st.multiselect(
+                        "Filter Usia:",
+                        options=all_usia,
+                        default=all_usia
+                    )
 
         with col_f4:
             all_masa_kerja = list(df["Masa_Kerja"].dropna().unique()) if "Masa_Kerja" in df.columns else []
@@ -2078,13 +1702,15 @@ elif menu == "📊 Dashboard Hasil Survei":
             df_filtered = df_filtered[df_filtered["Status_Validitas"] == "Valid"]
         elif validity_filter == "Hanya Data Tidak Valid":
             df_filtered = df_filtered[df_filtered["Status_Validitas"] == "Tidak Valid"]
-
     if selected_bidang_filter:
         df_filtered = df_filtered[df_filtered["Bidang"].isin(selected_bidang_filter)]
     if selected_jabatan_filter and "Jabatan" in df_filtered.columns:
         df_filtered = df_filtered[df_filtered["Jabatan"].isin(selected_jabatan_filter)]
-    if selected_usia_filter:
-        df_filtered = df_filtered[df_filtered["Rentang_Usia"].isin(selected_usia_filter)]
+    if selected_age_range and age_col:
+        age_num_col = pd.to_numeric(df_filtered[age_col], errors="coerce")
+        df_filtered = df_filtered[(age_num_col >= selected_age_range[0]) & (age_num_col <= selected_age_range[1])]
+    elif selected_usia_filter and age_col:
+        df_filtered = df_filtered[df_filtered[age_col].isin(selected_usia_filter)]
     if selected_masa_kerja_filter:
         df_filtered = df_filtered[df_filtered["Masa_Kerja"].isin(selected_masa_kerja_filter)]
     if selected_gender_filter:
@@ -2113,7 +1739,7 @@ elif menu == "📊 Dashboard Hasil Survei":
             avg_health = round(df_filtered["Skor_Kesehatan_Wellbeing"].mean(), 1) if "Skor_Kesehatan_Wellbeing" in df_filtered.columns else 0.0
             avg_demands = round(df_filtered["Skor_Tuntutan_Kerja"].mean(), 1) if "Skor_Tuntutan_Kerja" in df_filtered.columns else 0.0
 
-            col_m1, col_m2 = st.columns(2)
+            col_m1, col_m2, col_m3 = st.columns(3)
             with col_m1:
                 st.markdown(f"""
                 <div class="metric-card">
@@ -2126,42 +1752,18 @@ elif menu == "📊 Dashboard Hasil Survei":
             with col_m2:
                 st.markdown(f"""
                 <div class="metric-card">
+                    <div class="metric-title">⏳ Tuntutan Pekerjaan</div>
+                    <div class="metric-value">{avg_demands} <span style="font-size:16px;color:#64748b;">/100</span></div>
+                    <div class="metric-subtitle">Rata-rata skor tuntutan kerja</div>
+                </div>
+                """, unsafe_allow_html=True)
+
+            with col_m3:
+                st.markdown(f"""
+                <div class="metric-card">
                     <div class="metric-title">❤️ Kesehatan & Well-being</div>
                     <div class="metric-value">{avg_health} <span style="font-size:16px;color:#64748b;">/100</span></div>
                     <div class="metric-subtitle">Indeks kesejahteraan fisik/mental</div>
-                </div>
-                """, unsafe_allow_html=True)
-
-            st.markdown("<div style='height: 12px;'></div>", unsafe_allow_html=True)
-
-            # Metrik Ringkasan Segmen 2 (Kesehatan Mental DASS-21)
-            avg_dep = round(df_filtered["Skor_Segmen2_Depresi"].mean(), 1) if "Skor_Segmen2_Depresi" in df_filtered.columns else 0.0
-            avg_anx = round(df_filtered["Skor_Segmen2_Kecemasan"].mean(), 1) if "Skor_Segmen2_Kecemasan" in df_filtered.columns else 0.0
-            avg_str = round(df_filtered["Skor_Segmen2_Stress"].mean(), 1) if "Skor_Segmen2_Stress" in df_filtered.columns else 0.0
-
-            col_m5, col_m6, col_m7 = st.columns(3)
-            with col_m5:
-                st.markdown(f"""
-                <div class="metric-card" style="border-left: 4px solid #3b82f6;">
-                    <div class="metric-title">🌧️ Rata-Rata Skor Tingkat Energi dan Suasana Hati (Segmen 2)</div>
-                    <div class="metric-value">{avg_dep} <span style="font-size:16px;color:#64748b;">/42</span></div>
-                    <div class="metric-subtitle">Rentang DASS-21 (0 - 42)</div>
-                </div>
-                """, unsafe_allow_html=True)
-            with col_m6:
-                st.markdown(f"""
-                <div class="metric-card" style="border-left: 4px solid #f59e0b;">
-                    <div class="metric-title">⚡ Rata-Rata Skor Respons Fisik dan Tingkat Kenyamanan Situasional (Segmen 2)</div>
-                    <div class="metric-value">{avg_anx} <span style="font-size:16px;color:#64748b;">/42</span></div>
-                    <div class="metric-subtitle">Rentang DASS-21 (0 - 42)</div>
-                </div>
-                """, unsafe_allow_html=True)
-            with col_m7:
-                st.markdown(f"""
-                <div class="metric-card" style="border-left: 4px solid #ef4444;">
-                    <div class="metric-title">🔥 Rata-Rata Skor Pengelolaan Tekanan atau Ketegangan Kerja (Segmen 2)</div>
-                    <div class="metric-value">{avg_str} <span style="font-size:16px;color:#64748b;">/42</span></div>
-                    <div class="metric-subtitle">Rentang DASS-21 (0 - 42)</div>
                 </div>
                 """, unsafe_allow_html=True)
 
@@ -2175,12 +1777,11 @@ elif menu == "📊 Dashboard Hasil Survei":
             with col_g1:
                 with st.container(border=True):
                     st.markdown("#### 📊 Profil Rata-Rata 8 Dimensi Psikososial")
-                    st.caption(f"Diagram batang skor rata-rata pada 8 dimensi psikososial (skala 0 - 100) — Filter Validitas: <b>{validity_filter}</b> ({len(df_filtered)} Responden).")
+                    st.caption(f"Diagram batang skor rata-rata pada 8 dimensi psikososial (skala 0 - 100) ({len(df_filtered)} Responden).")
 
                     dim_names = [CATEGORY_METADATA[k]["short"] for k in categories_list]
                     dim_cols = [DIMENSION_COLUMNS[k] for k in categories_list]
                     
-                    # Rata-rata data terfilter (hanya pengisian valid secara default)
                     filtered_avgs = [round(df_filtered[col].mean(), 1) if col in df_filtered.columns else 0.0 for col in dim_cols]
 
                     fig_profile_bar = go.Figure()
@@ -2249,8 +1850,8 @@ elif menu == "📊 Dashboard Hasil Survei":
             # GRAFIK 2: PERBANDINGAN SKOR DIMENSI ANTAR BIDANG + RINCIAN SUB-DIMENSI
             # -------------------------------------------------------------
             with st.container(border=True):
-                st.markdown("#### 📊 Rata-Rata Dimensi Antar Bidang Kerja (Segmen 1)")
-                st.caption("Bandingkan skor rata-rata dimensi antar bidang kerja, filter per bidang/dimensi, serta masuk ke bidang tertentu untuk melihat rincian per sub-dimensi Segmen 1.")
+                st.markdown("#### 📊 Rata-Rata Dimensi Antar Bidang Kerja")
+                st.caption("Bandingkan skor rata-rata dimensi antar bidang kerja, filter per bidang/dimensi, serta masuk ke bidang tertentu untuk melihat rincian per sub-dimensi.")
 
                 available_bidang_in_df = [b for b in BIDANG_OPTIONS if "Bidang" in df_filtered.columns and b in df_filtered["Bidang"].unique()]
                 extra_bidang = [b for b in df_filtered["Bidang"].dropna().unique() if b not in available_bidang_in_df] if "Bidang" in df_filtered.columns else []
@@ -2266,7 +1867,7 @@ elif menu == "📊 Dashboard Hasil Survei":
                     )
                 with col_cmp_f2:
                     selected_dims_comp = st.multiselect(
-                        "📁 Filter Dimensi Faktor Psikososia:",
+                        "📁 Filter Dimensi Faktor Psikososial:",
                         options=categories_list,
                         default=categories_list,
                         format_func=lambda x: CATEGORY_METADATA.get(x, {}).get("short", x),
@@ -2378,7 +1979,7 @@ elif menu == "📊 Dashboard Hasil Survei":
                         )
                         st.plotly_chart(fig_bar, use_container_width=True)
 
-                        # RINCIAN PER SUB-DIMENSI SEGMEN 1
+                        # RINCIAN PER SUB-DIMENSI
                         st.divider()
                         if len(active_bidang_list) == 1:
                             single_bidang = active_bidang_list[0]
@@ -2388,16 +1989,16 @@ elif menu == "📊 Dashboard Hasil Survei":
 
                             subdim_cat_opts = ["SEMUA"] + categories_list
                             selected_cat_inside = st.selectbox(
-                                "📁 Pilih Dimensi Segmen 1 untuk Melihat Sub-Dimensi:",
+                                "📁 Pilih Dimensi untuk Melihat Sub-Dimensi:",
                                 options=subdim_cat_opts,
                                 index=1,
-                                format_func=lambda x: "📋 Semua Dimensi (45 Sub-Dimensi)" if x == "SEMUA" else f"{CATEGORY_METADATA.get(x, {}).get('icon', '📁')} {CATEGORY_METADATA.get(x, {}).get('label', x)}",
+                                format_func=lambda x: f"📋 Semua Dimensi ({len(SUBDIMENSION_COLUMNS)} Sub-Dimensi)" if x == "SEMUA" else f"{CATEGORY_METADATA.get(x, {}).get('icon', '📁')} {CATEGORY_METADATA.get(x, {}).get('label', x)}",
                                 key="dash_comp_inside_subdim_cat"
                             )
 
                             cats_to_show = categories_list if selected_cat_inside == "SEMUA" else [selected_cat_inside]
                             sub_items, sub_tbl = collect_subdimension_items_from_df(df_single_b, cats_to_show)
-                            cat_title = "Semua Dimensi (45 Sub-Dimensi)" if selected_cat_inside == "SEMUA" else CATEGORY_METADATA.get(selected_cat_inside, {}).get("label", selected_cat_inside)
+                            cat_title = f"Semua Dimensi ({len(SUBDIMENSION_COLUMNS)} Sub-Dimensi)" if selected_cat_inside == "SEMUA" else CATEGORY_METADATA.get(selected_cat_inside, {}).get("label", selected_cat_inside)
 
                             fig_inside_sub = build_subdimension_hbar_chart(
                                 sub_items,
@@ -2409,7 +2010,7 @@ elif menu == "📊 Dashboard Hasil Survei":
                                 st.dataframe(pd.DataFrame(sub_tbl), use_container_width=True, hide_index=True)
                         else:
                             with st.expander("🔍 Bandingkan Per Sub-Dimensi Antar Bidang Terpilih", expanded=False):
-                                st.caption("Pilih satu dimensi faktor psikososia untuk membandingkan skor setiap sub-dimensi antar bidang terpilih, atau pilih satu bidang spesifik pada dropdown 'Filter Per Bidang' di atas untuk melihat rincian sub-dimensi di dalam bidangnya.")
+                                st.caption("Pilih satu dimensi faktor psikososial untuk membandingkan skor setiap sub-dimensi antar bidang terpilih.")
                                 comp_sub_cat = st.selectbox(
                                     "📁 Pilih Dimensi Faktor Psikososial:",
                                     options=categories_list,
@@ -2458,7 +2059,7 @@ elif menu == "📊 Dashboard Hasil Survei":
             st.markdown("<div style='height: 16px;'></div>", unsafe_allow_html=True)
 
             # -------------------------------------------------------------
-            # GRAFIK: ANALISIS MENDALAM SKOR SUB-DIMENSI (45 SUB-BIDANG)
+            # GRAFIK: ANALISIS MENDALAM SKOR SUB-DIMENSI
             # -------------------------------------------------------------
             with st.container(border=True):
                 st.markdown("#### 🔬 Visualisasi Horizontal Barchart per Sub-Bidang")
@@ -2514,167 +2115,6 @@ elif menu == "📊 Dashboard Hasil Survei":
                     # Tabel Rincian Data Native Streamlit
                     st.markdown(f"**Tabel Rincian Skor ({len(subs_in_cat)} Sub-Bidang):**")
                     st.dataframe(pd.DataFrame(tbl_rows), use_container_width=True, hide_index=True)
-                    
-
-            st.markdown("<div style='height: 16px;'></div>", unsafe_allow_html=True)
-
-
-            # -------------------------------------------------------------
-            # GRAFIK 4: ANALISIS KESEHATAN MENTAL SEGMEN 2 (DASS-21)
-            # -------------------------------------------------------------
-            with st.container(border=True):
-                st.markdown("#### 🌿 Analisis DASS: Kondisi Tingkat Energi dan Suasana Hati, Respons Fisik dan  tingkat Kenyamanan Situasional, & Pengelolaan Tekanan atau Ketegangan Kerja (DASS-21)")
-                st.caption("Pemantauan skor dan tingkat keparahan DASS-21 berdasarkan bidang kerja dan kategori keparahan.")
-
-                # Filter Per Bidang untuk Segmen 2
-                available_bidang_seg2 = [b for b in BIDANG_OPTIONS if "Bidang" in df_filtered.columns and b in df_filtered["Bidang"].unique()]
-                extra_b_seg2 = [b for b in df_filtered["Bidang"].dropna().unique() if b not in available_bidang_seg2] if "Bidang" in df_filtered.columns else []
-                all_b_seg2 = available_bidang_seg2 + extra_b_seg2
-
-                col_fb1, col_fb2 = st.columns([1.2, 1.8])
-                with col_fb1:
-                    selected_seg2_bidang = st.selectbox(
-                        "🏢 Filter Asal Bidang Kerja (Segmen 2):",
-                        options=["Semua Bidang"] + all_b_seg2,
-                        key="dash_seg2_bidang_filter"
-                    )
-                with col_fb2:
-                    dim_choice = st.selectbox(
-                        "📊 Pilih Dimensi untuk Distribusi Keparahan:",
-                        ["Depresi", "Kecemasan", "Stress"],
-                        key="dash_dass_dim_sel"
-                    )
-
-                # Tentukan dataset scope untuk Segmen 2
-                if selected_seg2_bidang == "Semua Bidang":
-                    df_seg2_scope = df_filtered
-                    seg2_title_suffix = "Semua Bidang"
-                else:
-                    df_seg2_scope = df_filtered[df_filtered["Bidang"] == selected_seg2_bidang] if "Bidang" in df_filtered.columns else pd.DataFrame()
-                    seg2_title_suffix = f"Bidang {selected_seg2_bidang}"
-
-                col_dass1, col_dass2 = st.columns([3, 2])
-                with col_dass1:
-                    if selected_seg2_bidang == "Semua Bidang":
-                        # Perbandingan Rata-Rata DASS-21 per Bidang Kerja
-                        dass_comp_rows = []
-                        for b in all_b_seg2:
-                            b_df = df_filtered[df_filtered["Bidang"] == b] if "Bidang" in df_filtered.columns else pd.DataFrame()
-                            if not b_df.empty:
-                                for dim, col_name in DIMENSION_COLUMNS_SEGMEN2.items():
-                                    val = round(b_df[col_name].mean(), 1) if col_name in b_df.columns else 0.0
-                                    short_dim = CATEGORY_METADATA_SEGMEN2.get(dim, {}).get("short", dim)
-                                    dass_comp_rows.append({"Bidang": b, "Dimensi": short_dim, "Skor": val})
-
-                        if dass_comp_rows:
-                            df_dass_comp = pd.DataFrame(dass_comp_rows)
-                            fig_dass_bidang = px.bar(
-                                df_dass_comp,
-                                x="Dimensi",
-                                y="Skor",
-                                color="Bidang",
-                                barmode="group",
-                                color_discrete_map=BIDANG_COLOR_MAP,
-                                text="Skor",
-                                title="Rata-Rata Skor DASS-21 per Bidang Kerja"
-                            )
-                            fig_dass_bidang.update_traces(
-                                texttemplate="<b>%{y:.1f}</b>",
-                                textposition="outside",
-                                cliponaxis=False
-                            )
-                            fig_dass_bidang.update_layout(
-                                yaxis=dict(range=[0, 45], title="Skor Rata-Rata (0 - 42)", gridcolor="#f1f5f9"),
-                                xaxis=dict(title=""),
-                                height=380,
-                                margin=dict(l=20, r=20, t=40, b=30),
-                                plot_bgcolor="white",
-                                paper_bgcolor="white"
-                            )
-                            st.plotly_chart(fig_dass_bidang, use_container_width=True)
-                        else:
-                            st.info("Belum ada data rekaman DASS-21.")
-                    else:
-                        # Tampilkan Skor Rata-rata 3 Dimensi untuk bidang yang dipilih
-                        single_dass_rows = []
-                        for dim, col_name in DIMENSION_COLUMNS_SEGMEN2.items():
-                            short_dim = CATEGORY_METADATA_SEGMEN2.get(dim, {}).get("short", dim)
-                            val = round(df_seg2_scope[col_name].mean(), 1) if col_name in df_seg2_scope.columns and not df_seg2_scope.empty else 0.0
-                            sev = get_dass_severity(short_dim, val)
-                            single_dass_rows.append({"Dimensi": short_dim, "Skor": val, "Kategori Keparahan": sev})
-                    
-                        if single_dass_rows:
-                            df_single_dass = pd.DataFrame(single_dass_rows)
-                            fig_dass_single = px.bar(
-                                df_single_dass,
-                                x="Dimensi",
-                                y="Skor",
-                                color="Dimensi",
-                                color_discrete_map={"Depresi": "#3b82f6", "Kecemasan": "#f59e0b", "Stress": "#ef4444"},
-                                text="Skor",
-                                title=f"Skor Rata-Rata DASS-21: {selected_seg2_bidang} ({len(df_seg2_scope)} Responden)"
-                            )
-                            fig_dass_single.update_traces(
-                                texttemplate="<b>%{y:.1f}</b>",
-                                textposition="outside",
-                                cliponaxis=False
-                            )
-                            fig_dass_single.update_layout(
-                                yaxis=dict(range=[0, 45], title="Skor Rata-Rata (0 - 42)", gridcolor="#f1f5f9"),
-                                xaxis=dict(title=""),
-                                showlegend=False,
-                                height=380,
-                                margin=dict(l=20, r=20, t=40, b=30),
-                                plot_bgcolor="white",
-                                paper_bgcolor="white"
-                            )
-                            st.plotly_chart(fig_dass_single, use_container_width=True)
-                        else:
-                            st.info(f"Belum ada data responden untuk {selected_seg2_bidang}.")
-
-                with col_dass2:
-                    # Distribusi Tingkat Keparahan Stress / Depresi / Kecemasan (berdasarkan df_seg2_scope)
-                    sev_col = f"Tingkat_{dim_choice}"
-                    if sev_col in df_seg2_scope.columns and not df_seg2_scope.empty:
-                        cat_order = ["Normal", "Ringan", "Sedang", "Berat", "Sangat Berat"]
-                        sev_series = pd.Categorical(df_seg2_scope[sev_col], categories=cat_order, ordered=True)
-                        sev_counts = sev_series.value_counts().reset_index()
-                        sev_counts.columns = ["Tingkat", "Jumlah"]
-                        sev_counts = sev_counts[sev_counts["Jumlah"] > 0]
-                        total_sev_pengisi = int(sev_counts["Jumlah"].sum())
-
-                        if not sev_counts.empty:
-                            fig_sev_pie = px.pie(
-                                sev_counts,
-                                names="Tingkat",
-                                values="Jumlah",
-                                hole=0.4,
-                                title=f"Distribusi Tingkat {dim_choice} ({seg2_title_suffix})",
-                                color="Tingkat",
-                                color_discrete_map={
-                                    "Normal": "#10b981",
-                                    "Ringan": "#3b82f6",
-                                    "Sedang": "#f59e0b",
-                                    "Berat": "#ea580c",
-                                    "Sangat Berat": "#dc2626"
-                                },
-                                category_orders={"Tingkat": cat_order}
-                            )
-                            fig_sev_pie.update_traces(
-                                textposition='inside',
-                                texttemplate="<b>%{label}</b><br>%{value} orang<br>(%{percent})",
-                                hovertemplate="<b>Tingkat %{label}</b><br>Jumlah Pengisi: <b>%{value} orang</b><br>Proporsi: <b>%{percent}</b><extra></extra>"
-                            )
-                            fig_sev_pie.update_layout(
-                                height=380,
-                                margin=dict(l=10, r=10, t=40, b=20),
-                                annotations=[dict(text=f"Total Pengisi<br><b>{total_sev_pengisi}</b>", x=0.5, y=0.5, font_size=13, showarrow=False, font=dict(color="#0f172a"))]
-                            )
-                            st.plotly_chart(fig_sev_pie, use_container_width=True)
-                        else:
-                            st.info(f"Tidak ada data tingkat {dim_choice} pada filter ini.")
-                    else:
-                        st.info(f"Belum ada data rekaman tingkat {dim_choice} Segmen 2 untuk {seg2_title_suffix}.")
 
             st.markdown("<div style='height: 16px;'></div>", unsafe_allow_html=True)
 
@@ -2684,14 +2124,11 @@ elif menu == "📊 Dashboard Hasil Survei":
             with st.container(border=True):
                 st.markdown("#### 📑 Rekapitulasi Data Responden")
             
-                # Kolom ringkasan yang nyaman dibaca mencakup Segmen 1, Sub-Dimensi, dan Segmen 2
                 summary_cols = (
-                    ["ID_Responden", "Status_Validitas", "Skor_Validitas", "Waktu_Pengisian", "Bidang", "Nama_Inisial", "Jenis_Kelamin", "Rentang_Usia", "Masa_Kerja", "Jabatan"]
+                    ["ID_Responden", "Status_Validitas", "Skor_Validitas", "Waktu_Pengisian", "Bidang", "Nama_Inisial", "Jenis_Kelamin", "Usia", "Rentang_Usia", "Masa_Kerja", "Jabatan"]
                     + list(DIMENSION_COLUMNS.values())
                     + ["Skor_Rata_Rata_Total"]
                     + list(SUBDIMENSION_COLUMNS.values())
-                    + list(DIMENSION_COLUMNS_SEGMEN2.values())
-                    + ["Total_Skor_Segmen2", "Tingkat_Depresi", "Tingkat_Kecemasan", "Tingkat_Stress"]
                 )
                 available_summary_cols = [c for c in summary_cols if c in df_filtered.columns]
 
@@ -2721,7 +2158,7 @@ elif menu == "📊 Dashboard Hasil Survei":
                     except Exception as e:
                         st.error(f"Gagal generate file Excel: {e}")
 
-    # =====================================================================
+# =====================================================================
 # 6. HALAMAN 3: PENGATURAN & GOOGLE SHEETS
 # =====================================================================
 elif menu == "⚙️ Konfigurasi Spreadsheet":
