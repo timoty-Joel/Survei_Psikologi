@@ -980,47 +980,71 @@ def render_hook_dashboard(df_filtered, df):
             if st.button("🔍 Analitik", key="btn_hk_low_fav", use_container_width=True):
                 dialog_lowest_favorable(lowest_fav, lowest_fav_score, df_filtered)
     
-    # Rincian Sub-Dimensi Tertinggi per Dimensi Utama
-    with st.expander("📌 **Rincian Sub-Dimensi Tertinggi dari Setiap Dimensi Utama (8 Dimensi)**", expanded=True):
-        st.caption("Pendorong skor tertinggi di dalam masing-masing dari 8 dimensi psikososial.")
+    # --- BAGIAN 2: SEMUA SKOR SUB-DIMENSI DALAM BENTUK CARD (DIKELOMPOKKAN PER DIMENSI) ---
+    st.markdown("#### 🗂️ Semua Skor Sub-Dimensi Berdasarkan Dimensi Utama")
+    st.caption(f"Menampilkan seluruh {len(SUBDIMENSION_COLUMNS)} sub-dimensi dalam bentuk kartu skor yang dikelompokkan per dimensi utama.")
 
-        grid_cols = st.columns(4)
-        for idx, item in enumerate(highest_sub_per_category):
-            col_target = grid_cols[idx % 4]
-            with col_target:
-                tag_class = "hook-tag-green" if item["polarity"] == "Favorable" else "hook-tag-red"
-                tag_label = "🟢 Favorable" if item["polarity"] == "Favorable" else "🔴 Unfavorable"
-                with st.container(border=True):
-                    st.markdown(f"""
-                    <div style="min-height: 110px; margin-bottom: 6px;">
-                        <div style="font-size: 11.5px; font-weight: 700; color: #64748b; margin-bottom: 3px;">
-                            {item['category_icon']} {item['category_short']}
-                        </div>
-                        <div style="display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 4px;">
-                            <span class="hook-val" style="font-size: 20px;">{item['score']:.1f}</span>
-                            <span class="hook-tag {tag_class}" style="font-size: 9.5px; padding: 2px 7px;">{tag_label}</span>
-                        </div>
-                        <div style="font-size: 13px; font-weight: 700; color: #0f172a; line-height: 1.25;">
-                            {item['sub_en']}
-                        </div>
-                        <div style="font-size: 11.5px; color: #64748b; margin-top: 2px;">
-                            ({item['sub_id']})
-                        </div>
-                    </div>
-                    """, unsafe_allow_html=True)
+    for cat_idx, cat_key in enumerate(categories_list):
+        cat_meta = CATEGORY_METADATA.get(cat_key, {"label": cat_key, "icon": "📁", "short": cat_key})
+        dim_col = DIMENSION_COLUMNS.get(cat_key)
+        dim_avg_val = round(df_filtered[dim_col].mean(), 1) if dim_col and dim_col in df_filtered.columns else 0.0
+        subs_in_cat = SUBDIMENSIONS_BY_CATEGORY.get(cat_key, [])
 
-                    btn_key = f"btn_hk_sub_top_cat_{idx}"
-                    if item["polarity"] == "Favorable":
-                        if st.button("🔍 Analitik", key=btn_key, use_container_width=True):
-                            dialog_top_favorable(item["sub_name"], item["score"], df_filtered)
-                    else:
-                        if st.button("⚠️ Analitik", key=btn_key, use_container_width=True):
-                            dialog_top_unfavorable(item["sub_name"], item["score"], df_filtered)
-                    st.markdown("<div style='height: 4px;'></div>", unsafe_allow_html=True)
+        with st.expander(
+            f"{cat_meta.get('icon', '📁')} **{cat_meta.get('label', cat_key)}** — Rata-Rata Dimensi: **{dim_avg_val:.1f}/100** ({len(subs_in_cat)} Sub-Dimensi)",
+            expanded=True
+        ):
+            if subs_in_cat:
+                num_cols = min(4, len(subs_in_cat))
+                for row_start in range(0, len(subs_in_cat), num_cols):
+                    row_subs = subs_in_cat[row_start:row_start + num_cols]
+                    row_cols = st.columns(num_cols)
+                    for sub_offset, s_name in enumerate(row_subs):
+                        col_s = SUBDIMENSION_COLUMNS.get(s_name)
+                        if col_s and col_s in df_filtered.columns:
+                            s_series = pd.to_numeric(df_filtered[col_s], errors="coerce").dropna()
+                            s_score = round(s_series.mean(), 1) if not s_series.empty else 0.0
+                        else:
+                            s_score = 0.0
+
+                        sub_lbl = SUBDIMENSION_LABELS.get(s_name, {"en": s_name, "id": s_name})
+                        polarity = SUBDIMENSION_POLARITY.get(s_name, "Favorable")
+                        level, status_text, status_color = get_subdimension_status(s_name, s_score)
+                        tag_class = "hook-tag-green" if polarity == "Favorable" else "hook-tag-red"
+                        tag_label = "🟢 Favorable" if polarity == "Favorable" else "🔴 Unfavorable"
+
+                        with row_cols[sub_offset]:
+                            with st.container(border=True):
+                                st.markdown(f"""
+                                <div style="min-height: 132px; margin-bottom: 6px;">
+                                    <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px;">
+                                        <span class="hook-tag {tag_class}" style="font-size: 9.5px; padding: 2px 7px; margin-bottom: 0;">{tag_label}</span>
+                                        <span style="font-size: 11px; font-weight: 700; color: {status_color};">{level}</span>
+                                    </div>
+                                    <div class="hook-val" style="font-size: 22px; margin-bottom: 4px;">{s_score:.1f} <span style="font-size:12px;color:#64748b;">/100</span></div>
+                                    <div style="font-size: 13px; font-weight: 700; color: #0f172a; line-height: 1.25;">
+                                        {sub_lbl['en']}
+                                    </div>
+                                    <div style="font-size: 11.5px; color: #64748b; margin-top: 2px;">
+                                        ({sub_lbl['id']})
+                                    </div>
+                                    <div style="font-size: 11px; color: #475569; margin-top: 6px;">
+                                        {status_text}
+                                    </div>
+                                </div>
+                                """, unsafe_allow_html=True)
+
+                                btn_key = f"btn_hk_allsub_{cat_idx}_{row_start + sub_offset}"
+                                if polarity == "Favorable":
+                                    if st.button("🔍 Analitik", key=btn_key, use_container_width=True):
+                                        dialog_top_favorable(s_name, s_score, df_filtered)
+                                else:
+                                    if st.button("⚠️ Analitik", key=btn_key, use_container_width=True):
+                                        dialog_top_unfavorable(s_name, s_score, df_filtered)
 
     st.markdown("<div style='height: 18px;'></div>", unsafe_allow_html=True)
 
-    # --- BAGIAN 2: KARTU HIGHLIGHT DIMENSI TERTINGGI PER BIDANG KERJA ---
+    # --- BAGIAN 3: KARTU HIGHLIGHT DIMENSI TERTINGGI PER BIDANG KERJA ---
     st.markdown("#### 🏢 Dimensi Tertinggi Berdasarkan Bidang Kerja")
     st.caption("Dimensi faktor psikososial yang mencatat rata-rata skor tertinggi pada masing-masing unit/bidang kerja.")
 
