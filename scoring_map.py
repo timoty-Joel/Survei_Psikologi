@@ -194,7 +194,7 @@ SURVEY_QUESTIONS = {
     "PERSONALITY": [
         {"id": "SE1", "text": "Saya biasanya dapat menyelesaikan masalah sulit jika saya berusaha dengan sungguh-sungguh.", "code": "10", "sub": "Self-Efficacy"},
         {"id": "SE2", "text": "Jika orang lain menghambat saya, saya akan mencari cara untuk mencapai tujuan saya.", "code": "10", "sub": "Self-Efficacy"},
-        {"id": "SE4", "text": "Saya jawab dengan jujur, pilih jawaban sesuai dengan diri saya sampai tingkat yang cukup besar:", "code": "R4", "sub": "Self-Efficacy"},
+        {"id": "SE4", "text": "Saya jawab dengan jujur, pilih jawaban cukup sesuai:", "code": "10", "sub": "Self-Efficacy"},
         {"id": "SE3", "text": "Saya mudah mengikuti rencana yang telah dibuat dan mencapai tujuan saya..", "code": "10", "sub": "Self-Efficacy"},
     ]
 }
@@ -627,7 +627,7 @@ TRAP_QUESTIONS = {
     "SCX3": "Dalam tingkat yang besar",
     "TM3": "Sebagian waktu",
     "SO5": "Tidak Pernah",
-    "SE4": "2 = sesuai dengan diri saya sampai tingkat yang cukup besar atau sering"
+    "SE4": "Cukup Sesuai"
 }
 
 def is_trap_answer_correct(qid, answer):

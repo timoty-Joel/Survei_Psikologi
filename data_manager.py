@@ -52,6 +52,7 @@ def generate_sample_data(num_samples=24):
     """
     records = []
     genders = ["Laki-laki", "Perempuan"]
+    age_groups = ["< 25 tahun", "25 - 34 tahun", "35 - 44 tahun", "45 - 54 tahun", "≥ 55 tahun"]
     tenures = ["< 1 tahun", "1 - 3 tahun", "4 - 10 tahun", "> 10 tahun"]
     positions = JABATAN_OPTIONS
     names = [
@@ -110,7 +111,7 @@ def generate_sample_data(num_samples=24):
             "Bidang": bidang,
             "Nama_Inisial": names[i % len(names)],
             "Jenis_Kelamin": random.choice(genders),
-            "Usia": random.randint(21, 58),
+            "Rentang_Usia": random.choice(age_groups),
             "Masa_Kerja": random.choice(tenures),
             "Jabatan": random.choice(positions),
             "Riwayat_Penyakit": "Tidak",
@@ -217,7 +218,7 @@ def save_survey_response(biodata, answers):
         "Bidang": biodata.get("bidang", ""),
         "Nama_Inisial": biodata.get("nama", "Anonim"),
         "Jenis_Kelamin": biodata.get("gender", ""),
-        "Usia": biodata.get("usia", 0),
+        "Rentang_Usia": biodata.get("usia", ""),
         "Masa_Kerja": biodata.get("masa_kerja", ""),
         "Jabatan": biodata.get("jabatan", ""),
         "Riwayat_Penyakit": biodata.get("riwayat_penyakit", "Tidak"),

@@ -311,7 +311,7 @@ if "biodata" not in st.session_state:
         "bidang": "",
         "nama": "",
         "gender": "",
-        "usia": None,
+        "usia": "",
         "masa_kerja": "",
         "jabatan": "",
         "riwayat_penyakit": "",
@@ -1185,18 +1185,14 @@ if menu == "📝 Form Survei":
                     )
 
             with col2:
-                raw_usia = st.session_state["biodata"].get("usia")
-                try:
-                    usia_val = int(raw_usia) if raw_usia is not None and str(raw_usia).strip() != "" else None
-                except (ValueError, TypeError):
-                    usia_val = None
-                usia_input = st.number_input(
-                    "Usia (Tahun) *",
-                    min_value=17,
-                    max_value=80,
-                    value=usia_val,
-                    placeholder="Contoh: 30",
-                    step=1
+                usia_options = ["< 25 tahun", "25 - 34 tahun", "35 - 44 tahun", "45 - 54 tahun", "≥ 55 tahun"]
+                cur_usia = st.session_state["biodata"].get("usia", "")
+                usia_idx = usia_options.index(cur_usia) if cur_usia in usia_options else None
+                usia_input = st.selectbox(
+                    "Rentang Usia *",
+                    options=usia_options,
+                    index=usia_idx,
+                    placeholder="-- Pilih Rentang Usia * --"
                 )
                 masa_kerja_options = ["< 1 tahun", "1 - 3 tahun", "4 - 10 tahun", "> 10 tahun"]
                 cur_mk = st.session_state["biodata"].get("masa_kerja", "")
@@ -1249,8 +1245,8 @@ if menu == "📝 Form Survei":
                     errors.append("Berat Badan (kg) wajib diisi.")
                 if tb_input is None:
                     errors.append("Tinggi Badan (cm) wajib diisi.")
-                if usia_input is None:
-                    errors.append("Usia (Tahun) wajib diisi.")
+                if not usia_input:
+                    errors.append("Rentang Usia wajib dipilih.")
                 if not masa_kerja_input:
                     errors.append("Masa Kerja wajib dipilih.")
                 if not jabatan_input:
@@ -1265,7 +1261,7 @@ if menu == "📝 Form Survei":
                     st.session_state["biodata"]["bidang"] = selected_bidang
                     st.session_state["biodata"]["nama"] = nama_input.strip()
                     st.session_state["biodata"]["gender"] = gender_input
-                    st.session_state["biodata"]["usia"] = int(usia_input)
+                    st.session_state["biodata"]["usia"] = usia_input
                     st.session_state["biodata"]["masa_kerja"] = masa_kerja_input
                     st.session_state["biodata"]["jabatan"] = jabatan_input
                     st.session_state["biodata"]["riwayat_penyakit"] = riwayat_input
@@ -1461,7 +1457,7 @@ if menu == "📝 Form Survei":
                 st.write(f"**Asal Bidang:** `{st.session_state['biodata']['bidang']}`")
                 st.write(f"**Nama / Inisial:** {st.session_state['biodata']['nama']}")
                 st.write(f"**Jenis Kelamin:** {st.session_state['biodata']['gender']}")
-                st.write(f"**Usia:** {st.session_state['biodata']['usia']} tahun")
+                st.write(f"**Rentang Usia:** {st.session_state['biodata']['usia']}")
                 st.write(f"**Masa Kerja:** {st.session_state['biodata']['masa_kerja']}")
                 st.write(f"**Posisi / Jabatan:** {st.session_state['biodata']['jabatan']}")
                 st.write(f"**Riwayat Penyakit:** {st.session_state['biodata']['riwayat_penyakit']}" + (f" ({st.session_state['biodata']['nama_penyakit']})" if st.session_state['biodata']['riwayat_penyakit'] == 'Ya' else ""))
@@ -1647,30 +1643,13 @@ elif menu == "📊 Dashboard Hasil Survei":
             )
 
         with col_f3:
-            age_col = "Usia" if "Usia" in df.columns else ("Rentang_Usia" if "Rentang_Usia" in df.columns else None)
-            selected_age_range = None
-            selected_usia_filter = None
-            if age_col:
-                age_numeric = pd.to_numeric(df[age_col], errors="coerce")
-                if age_numeric.notna().any():
-                    min_age = int(age_numeric.min())
-                    max_age = int(age_numeric.max())
-                    if min_age < max_age:
-                        selected_age_range = st.slider(
-                            "Filter Usia (Tahun):",
-                            min_value=min_age,
-                            max_value=max_age,
-                            value=(min_age, max_age)
-                        )
-                    else:
-                        st.caption(f"Filter Usia: **{min_age} Tahun**")
-                else:
-                    all_usia = list(df[age_col].dropna().unique())
-                    selected_usia_filter = st.multiselect(
-                        "Filter Usia:",
-                        options=all_usia,
-                        default=all_usia
-                    )
+            age_col = "Rentang_Usia" if "Rentang_Usia" in df.columns else ("Usia" if "Usia" in df.columns else None)
+            all_usia = list(df[age_col].dropna().unique()) if age_col else []
+            selected_usia_filter = st.multiselect(
+                "Filter Rentang Usia:",
+                options=all_usia,
+                default=all_usia
+            )
 
         with col_f4:
             all_masa_kerja = list(df["Masa_Kerja"].dropna().unique()) if "Masa_Kerja" in df.columns else []
@@ -1706,10 +1685,7 @@ elif menu == "📊 Dashboard Hasil Survei":
         df_filtered = df_filtered[df_filtered["Bidang"].isin(selected_bidang_filter)]
     if selected_jabatan_filter and "Jabatan" in df_filtered.columns:
         df_filtered = df_filtered[df_filtered["Jabatan"].isin(selected_jabatan_filter)]
-    if selected_age_range and age_col:
-        age_num_col = pd.to_numeric(df_filtered[age_col], errors="coerce")
-        df_filtered = df_filtered[(age_num_col >= selected_age_range[0]) & (age_num_col <= selected_age_range[1])]
-    elif selected_usia_filter and age_col:
+    if selected_usia_filter and age_col:
         df_filtered = df_filtered[df_filtered[age_col].isin(selected_usia_filter)]
     if selected_masa_kerja_filter:
         df_filtered = df_filtered[df_filtered["Masa_Kerja"].isin(selected_masa_kerja_filter)]
@@ -2125,7 +2101,7 @@ elif menu == "📊 Dashboard Hasil Survei":
                 st.markdown("#### 📑 Rekapitulasi Data Responden")
             
                 summary_cols = (
-                    ["ID_Responden", "Status_Validitas", "Skor_Validitas", "Waktu_Pengisian", "Bidang", "Nama_Inisial", "Jenis_Kelamin", "Usia", "Rentang_Usia", "Masa_Kerja", "Jabatan"]
+                    ["ID_Responden", "Status_Validitas", "Skor_Validitas", "Waktu_Pengisian", "Bidang", "Nama_Inisial", "Jenis_Kelamin", "Rentang_Usia", "Masa_Kerja", "Jabatan"]
                     + list(DIMENSION_COLUMNS.values())
                     + ["Skor_Rata_Rata_Total"]
                     + list(SUBDIMENSION_COLUMNS.values())
