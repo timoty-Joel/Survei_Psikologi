@@ -276,9 +276,7 @@ st.markdown("""
 </style>
 """, unsafe_allow_html=True)
 
-# =====================================================================
 # 2. KONFIGURASI KODE AKSES ADMIN & SESSION STATE
-# =====================================================================
 DEFAULT_ADMIN_CODE = "ADMIN2026"
 try:
     ADMIN_ACCESS_CODE = str(st.secrets.get("ADMIN_CODE", DEFAULT_ADMIN_CODE)).strip()
@@ -327,9 +325,7 @@ if "answers" not in st.session_state:
 if "submission_result" not in st.session_state:
     st.session_state["submission_result"] = None
 
-# =====================================================================
 # 3. SIDEBAR NAVIGATION & KONTROL AKSES
-# =====================================================================
 with st.sidebar:
     st.markdown("### 🧠 Psikologi Kerja")
     st.markdown("<p style='font-size:12px; color:#64748b; margin-top:-10px;'>Sistem Pemetaan Faktor Psikososial dan Stress Kerja</p>", unsafe_allow_html=True)
@@ -376,7 +372,7 @@ with st.sidebar:
         **📋 Informasi Pengisian:**
         - Jawab setiap butir pernyataan secara jujur sesuai pengalaman kerja Anda.
         - Identitas diri bersifat **rahasia / anonim**.
-        - Estimasi waktu: **10 - 15 menit**.
+        - Estimasi waktu: **10 - 20 menit**.
         """)
         
         st.markdown("<div style='height: 100px;'></div>", unsafe_allow_html=True)
@@ -1097,25 +1093,30 @@ if menu == "📝 Form Survei":
 
         with st.container(border=True):
             st.markdown("""
-            #### **Yth. Rekan Karyawan / Responden,**
+            #### **Yth. Bapak/Ibu Pegawai,**
 
-            Kami mengundang Anda untuk berpartisipasi dalam **Survei Evaluasi Faktor Psikososial dan Stress Kerja**. Survei ini bertujuan untuk memetakan kondisi tuntutan kerja, organisasi kerja, hubungan kerja & kepemimpinan, kepuasan kerja, serta kesehatan dan kesejahteraan psikologis pegawai.
+            Kegiatan ini merupakan bagian dari upaya identifikasi dan deteksi dini faktor psikososial serta kondisi stres kerja di lingkungan Direktorat Bina Pengujian Keselamatan dan Kesehatan Kerja.
 
-            Sebelum melanjutkan, mohon perhatikan ketentuan etika dan kerahasiaan berikut:
-            
-            1. **Sifat Partisipasi Sukarela**: Partisipasi Anda dalam survei ini sepenuhnya bersifat **sukarela**. Anda berhak untuk menolak berpartisipasi atau menghentikan pengisian kapan saja tanpa dampak negatif maupun sanksi apa pun.
-            2. **Jaminan Kerahasiaan & Anonimitas**: Seluruh data dan jawaban yang Anda berikan bersifat **rahasia**. Identitas nama dapat diisi secara anonim / menggunakan inisial. Laporan dan analisis survei disajikan secara **agregat (kelompok)**, bukan untuk evaluasi kinerja personal individu.
-            3. **Tujuan Penggunaan Data**: Data yang terkumpul hanya akan digunakan untuk kepentingan evaluasi organisasi, pengembangan program Keselamatan dan Kesehatan Kerja (K3), serta perbaikan iklim lingkungan kerja.
-            4. **Waktu Pengisian**: Kuesioner ini dirancang ringkas dengan estimasi waktu pengisian sekitar **10 – 15 menit**.
-            5. **Objektivitas Respon**: Tidak ada penilaian benar atau salah. Kami sangat mengharapkan jawaban yang paling menggambarkan kondisi dan pengalaman kerja nyata Anda.
+            Pengisian kuesioner ini bertujuan untuk memperoleh gambaran mengenai kondisi faktor psikososial dan stres kerja di lingkungan kerja. Hasil screening akan digunakan sebagai bahan evaluasi dan pemetaan kondisi psikososial pegawai serta sebagai dasar pertimbangan dalam upaya peningkatan kesejahteraan psikologis dan lingkungan kerja yang lebih sehat.
+
+            Partisipasi Bapak/Ibu dalam kegiatan ini bersifat sukarela. Seluruh informasi dan jawaban yang diberikan akan dijaga kerahasiaannya serta digunakan hanya untuk kepentingan screening dan evaluasi. Hasil pengukuran akan disajikan secara agregat (kelompok) dan tidak dimaksudkan untuk menilai kinerja maupun memberikan diagnosis psikologis terhadap individu.
+
+            Bapak/Ibu berhak untuk tidak melanjutkan atau menghentikan pengisian kuesioner kapan saja tanpa konsekuensi apa pun.
+
+            Dengan melanjutkan pengisian kuesioner, Bapak/Ibu menyatakan bahwa telah membaca, memahami, dan menyetujui ketentuan partisipasi dalam kegiatan screening ini.
+
             """)
 
             st.divider()
 
             st.markdown("#### **Pernyataan Persetujuan:**")
             consent_check = st.checkbox(
-                "Saya telah membaca dan memahami seluruh penjelasan di atas, serta dengan ini MENYETUJUI secara sukarela untuk berpartisipasi sebagai responden dalam survei ini.",
+                "Saya telah membaca dan memahami penjelasan di atas.",
                 key="consent_agreement_checkbox"
+            )
+            consent_check2 = st.checkbox(
+                "Saya bersedia berpartisipasi secara sukarela dalam kegiatan screening faktor psikososial dan stres kerja ini.",
+                key="consent_agreement_checkbox_2"
             )
 
         st.markdown("<div style='height: 12px;'></div>", unsafe_allow_html=True)
