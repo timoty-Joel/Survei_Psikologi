@@ -45,7 +45,7 @@ def get_gsheets_connection():
             st.sidebar.warning(f"GSheets Connection Warning: {e}")
     return None
 
-def generate_sample_data(num_samples=24):
+def generate_sample_data(num_samples=30):
     """
     Membuat data sampel realistis untuk pengujian dan demo dashboard awal
     sebelum responden sungguhan mengisi survei.
@@ -60,17 +60,18 @@ def generate_sample_data(num_samples=24):
         "Responden F", "Responden G", "Responden H", "Responden I", "Responden J",
         "Responden K", "Responden L", "Responden M", "Responden N", "Responden O",
         "Responden P", "Responden Q", "Responden R", "Responden S", "Responden T",
-        "Responden U", "Responden V", "Responden W", "Responden X"
+        "Responden U", "Responden V", "Responden W", "Responden X", "Responden Y",
+        "Responden Z", "Responden AA", "Responden AB", "Responden AC", "Responden AD"
     ]
 
-    base_time = datetime.datetime.now() - datetime.timedelta(days=14)
+    base_time = datetime.datetime.now() - datetime.timedelta(days=15)
 
     for i in range(num_samples):
         bidang = BIDANG_OPTIONS[i % len(BIDANG_OPTIONS)]
         created_time = base_time + datetime.timedelta(days=i * 0.5, hours=random.randint(1, 8))
         
         dummy_answers = {}
-        # 4 dari 24 responden (i % 6 == 0) dibuat 'Tidak Valid' untuk demo pengujian
+        # 5 dari 30 responden (i % 6 == 0) dibuat 'Tidak Valid' untuk demo pengujian
         is_sample_valid = (i % 6 != 0)
         last_4_answer = None
         for cat, qs in SURVEY_QUESTIONS.items():
@@ -191,7 +192,7 @@ def load_data():
             pass
 
     # 3. Jika file lokal belum ada, inisialisasi dengan sample data realistis
-    sample_df = generate_sample_data(num_samples=24)
+    sample_df = generate_sample_data(num_samples=30)
     sample_df.to_csv(LOCAL_DATA_FILE, index=False)
     return sample_df, "Sample Awal (data_survei.csv)"
 
