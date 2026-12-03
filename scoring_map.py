@@ -139,7 +139,7 @@ SURVEY_QUESTIONS = {
         {"id": "SSX1", "text": "Seberapa sering atasan langsung Anda bersedia mendengarkan masalah pekerjaan Anda ketika Anda membutuhkan bantuan?", "code": "1", "sub": "Social Support from Supervisor / Dukungan Sosial dari Atasan"},
         {"id": "SSX2", "text": "Seberapa sering Anda mendapat bantuan atau dukungan dari atasan langsung ketika membutuhkannya?", "code": "1", "sub": "Social Support from Supervisor / Dukungan Sosial dari Atasan"},
         {"id": "SCX1", "text": "Seberapa sering Anda mendapat bantuan atau dukungan dari rekan kerja ketika membutuhkannya?", "code": "1", "sub": "Social Support from Colleagues / Dukungan Sosial dari Rekan Kerja"},
-        {"id": "SCX3", "text": "Saya jawab dengan jujur, pilih jawaban Dalam tingkat yang besar:", "code": "R2", "sub": "Social Support from Colleagues / Dukungan Sosial dari Rekan Kerja"},
+        {"id": "SCX3", "text": "Saya jawab dengan teliti, pilih jawaban Dalam tingkat yang besar:", "code": "R2", "sub": "Social Support from Colleagues / Dukungan Sosial dari Rekan Kerja"},
         {"id": "SCX2", "text": "Seberapa sering rekan kerja bersedia mendengarkan masalah pekerjaan Anda ketika Anda membutuhkannya?", "code": "1", "sub": "Social Support from Colleagues / Dukungan Sosial dari Rekan Kerja"},
         {"id": "SW1", "text": "Apakah Anda merasa nyaman dengan suasana kerja bersama rekan-rekan?", "code": "1", "sub": "Sense of Community at Work / Rasa Kebersamaan di Tempat Kerja"},
     ],
