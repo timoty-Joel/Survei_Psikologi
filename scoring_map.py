@@ -302,7 +302,7 @@ SUBDIMENSIONS_BY_CATEGORY = {
     ],
     "Conflicts and offensive behavior/Konflik dan perilaku ofensif": [
         "Gossip and Slander/ Gosip dan Fitnah",
-        "Conflicts and Quarrels/ Gosip dan Fitnah",
+        "Conflicts and Quarrels/ Konflik dan Pertengkaran",
         "Threats of Violence/ Ancaman Kekerasan",
         "Bullying/ Perundungan"
     ],
