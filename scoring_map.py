@@ -785,14 +785,18 @@ def compute_subdimensions_for_df(df):
 # =====================================================================
 VALID_RESPONSE_CODES = list(SCORING_MAP.keys()) + ["5M"]
 
+DEFAULT_SCORING_MAP = copy.deepcopy(SCORING_MAP)
+DEFAULT_PILIHAN_5M = copy.deepcopy(PILIHAN_5M)
 DEFAULT_SURVEY_QUESTIONS = copy.deepcopy(SURVEY_QUESTIONS)
 DEFAULT_CATEGORY_METADATA = copy.deepcopy(CATEGORY_METADATA)
 DEFAULT_SUBDIMENSION_LABELS = copy.deepcopy(SUBDIMENSION_LABELS)
 DEFAULT_SUBDIMENSION_POLARITY = copy.deepcopy(SUBDIMENSION_POLARITY)
 
 def get_default_survey_config():
-    """Mengembalikan salinan konfigurasi default survei (pertanyaan, dimensi, sub-dimensi)."""
+    """Mengembalikan salinan konfigurasi default survei (pertanyaan, dimensi, sub-dimensi, dan opsi jawaban)."""
     return {
+        "scoring_map": copy.deepcopy(DEFAULT_SCORING_MAP),
+        "pilihan_5m": copy.deepcopy(DEFAULT_PILIHAN_5M),
         "survey_questions": copy.deepcopy(DEFAULT_SURVEY_QUESTIONS),
         "category_metadata": copy.deepcopy(DEFAULT_CATEGORY_METADATA),
         "subdimension_labels": copy.deepcopy(DEFAULT_SUBDIMENSION_LABELS),
@@ -802,6 +806,8 @@ def get_default_survey_config():
 def get_current_survey_config():
     """Mengembalikan salinan konfigurasi survei yang sedang aktif di memori."""
     return {
+        "scoring_map": copy.deepcopy(SCORING_MAP),
+        "pilihan_5m": copy.deepcopy(PILIHAN_5M),
         "survey_questions": copy.deepcopy(SURVEY_QUESTIONS),
         "category_metadata": copy.deepcopy(CATEGORY_METADATA),
         "subdimension_labels": copy.deepcopy(SUBDIMENSION_LABELS),
@@ -811,10 +817,25 @@ def get_current_survey_config():
 def apply_survey_config(config):
     """
     Menerapkan konfigurasi survei (hasil edit admin) secara in-place ke objek
-    SURVEY_QUESTIONS, CATEGORY_METADATA, SUBDIMENSION_LABELS, dan SUBDIMENSION_POLARITY.
+    SCORING_MAP, PILIHAN_5M, SURVEY_QUESTIONS, CATEGORY_METADATA, SUBDIMENSION_LABELS, dan SUBDIMENSION_POLARITY.
     """
     if not isinstance(config, dict):
         return
+
+    if isinstance(config.get("scoring_map"), dict) and config["scoring_map"]:
+        merged_scoring = copy.deepcopy(DEFAULT_SCORING_MAP)
+        for k, v in config["scoring_map"].items():
+            if isinstance(v, dict) and v:
+                merged_scoring[str(k)] = v
+        SCORING_MAP.clear()
+        SCORING_MAP.update(merged_scoring)
+        VALID_RESPONSE_CODES[:] = list(SCORING_MAP.keys()) + ["5M"]
+
+    if isinstance(config.get("pilihan_5m"), list) and config["pilihan_5m"]:
+        cleaned_5m = [str(x).strip() for x in config["pilihan_5m"] if str(x).strip()]
+        if cleaned_5m:
+            PILIHAN_5M.clear()
+            PILIHAN_5M.extend(cleaned_5m)
 
     if isinstance(config.get("survey_questions"), dict) and config["survey_questions"]:
         SURVEY_QUESTIONS.clear()

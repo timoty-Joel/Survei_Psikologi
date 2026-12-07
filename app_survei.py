@@ -21,6 +21,8 @@ from scoring_map import (
     get_score_level,
     get_subdimension_status,
     SUBDIMENSION_LABELS,
+    SCORING_MAP,
+    PILIHAN_5M,
     VALID_RESPONSE_CODES,
     get_current_survey_config,
     get_subdimension_display_name
@@ -61,9 +63,14 @@ st.markdown("""
     }
 
     /* Hides the "Created by..." profile container and avatar */
-    div[class^="_profileContainer_"],
-    div[class^="viewerBadge_container__"] {
+    div[class*="_profileContainer_"],
+    div[class*="_profilePreview_"],
+    div[class*="viewerBadge_container"],
+    a[href*="github.com/timoty-joel"],
+    footer,
+    #MainMenu {
         display: none !important;
+        visibility: hidden !important;
     }
     
     /* Header Card */
@@ -2199,10 +2206,11 @@ elif menu == "🛠️ Kelola Pertanyaan":
         + (" dan disinkronkan ke worksheet `Konfigurasi_Survei` di Google Sheets." if is_gsheets_configured() else ".")
     )
 
-    tab_q, tab_dim, tab_sub, tab_reset = st.tabs([
+    tab_q, tab_dim, tab_sub, tab_opts, tab_reset = st.tabs([
         "📝 Edit Pertanyaan",
         "📁 Edit Judul Dimensi",
         "📌 Edit Sub-Dimensi",
+        "🎛️ Edit Opsi Jawaban",
         "🔄 Reset Default"
     ])
 
@@ -2417,12 +2425,121 @@ elif menu == "🛠️ Kelola Pertanyaan":
                 st.error("❌ Gagal menyimpan perubahan sub-dimensi.")
 
     # -------------------------------------------------------------
-    # TAB 4: RESET KE DEFAULT
+    # TAB 4: EDIT OPSI JAWABAN & BOBOT SKOR
+    # -------------------------------------------------------------
+    with tab_opts:
+        st.markdown("#### 🎛️ Editor Opsi Jawaban & Bobot Skor")
+        st.caption("Pilih Kode Respons untuk mengubah teks pilihan jawaban, bobot skornya (0–100), menambah opsi baru, atau menghapus opsi. Perubahan berlaku untuk semua pertanyaan yang memakai kode respons tersebut.")
+
+        selected_resp_code = st.selectbox(
+            "🔢 Pilih Kode Respons:",
+            options=VALID_RESPONSE_CODES,
+            key="admin_edit_resp_code_sel"
+        )
+
+        # Hitung berapa pertanyaan yang menggunakan kode respons ini
+        used_count = sum(
+            1
+            for qs in SURVEY_QUESTIONS.values()
+            for q in qs
+            if str(q.get("code", "")).replace("†", "").strip() == str(selected_resp_code)
+        )
+        st.caption(f"Kode Respons `{selected_resp_code}` saat ini digunakan oleh **{used_count} butir pertanyaan**.")
+
+        if selected_resp_code == "5M":
+            df_5m_edit = pd.DataFrame({"Opsi Jawaban (Pilihan Ganda)": list(PILIHAN_5M)})
+            edited_5m_df = st.data_editor(
+                df_5m_edit,
+                use_container_width=True,
+                num_rows="dynamic",
+                hide_index=False,
+                column_config={
+                    "Opsi Jawaban (Pilihan Ganda)": st.column_config.TextColumn("Teks Opsi Pilihan Ganda", width="large", required=True)
+                },
+                key="admin_opt_editor_5M"
+            )
+            if st.button("💾 Simpan Opsi Jawaban Kode 5M", type="primary", use_container_width=True, key="btn_save_opt_5m"):
+                new_5m = []
+                for _, row in edited_5m_df.iterrows():
+                    val = str(row.get("Opsi Jawaban (Pilihan Ganda)", "") or "").strip()
+                    if val and val not in new_5m:
+                        new_5m.append(val)
+                if not new_5m:
+                    st.warning("⚠️ Minimal harus ada 1 opsi jawaban untuk kode `5M`.")
+                else:
+                    cfg = get_current_survey_config()
+                    cfg["pilihan_5m"] = new_5m
+                    save_res = save_survey_config(cfg)
+                    if save_res.get("success"):
+                        st.success(f"✅ Berhasil menyimpan **{len(new_5m)} opsi** untuk Kode Respons `5M`!")
+                        st.rerun()
+                    else:
+                        st.error("❌ Gagal menyimpan opsi jawaban `5M`.")
+        else:
+            if str(selected_resp_code).startswith("R"):
+                st.info("ℹ️ Kode `R1`–`R4` digunakan untuk pertanyaan jebakan (*attention check*), sehingga bobot skornya tetap `0` dan tidak dihitung ke skor psikososial.")
+
+            current_opt_map = SCORING_MAP.get(selected_resp_code, {})
+            opt_rows = [
+                {"Teks Opsi Jawaban": str(opt_text), "Skor (0-100)": float(opt_score)}
+                for opt_text, opt_score in current_opt_map.items()
+            ]
+            df_opt_edit = pd.DataFrame(opt_rows)
+            edited_opt_df = st.data_editor(
+                df_opt_edit,
+                use_container_width=True,
+                num_rows="dynamic",
+                hide_index=False,
+                column_config={
+                    "Teks Opsi Jawaban": st.column_config.TextColumn("Teks Opsi Jawaban", width="large", required=True),
+                    "Skor (0-100)": st.column_config.NumberColumn("Skor (0-100)", min_value=0, max_value=100, step=1, width="small", required=True),
+                },
+                key=f"admin_opt_editor_{selected_resp_code}"
+            )
+
+            if st.button(f"💾 Simpan Opsi Jawaban Kode {selected_resp_code}", type="primary", use_container_width=True, key="btn_save_opt_code"):
+                new_opt_map = {}
+                errors_opt = []
+                for r_idx, row in edited_opt_df.iterrows():
+                    opt_txt = str(row.get("Teks Opsi Jawaban", "") or "").strip()
+                    raw_sc = row.get("Skor (0-100)")
+                    if not opt_txt and pd.isna(raw_sc):
+                        continue
+                    if not opt_txt:
+                        errors_opt.append(f"Baris {r_idx + 1}: Teks Opsi Jawaban tidak boleh kosong.")
+                        continue
+                    if opt_txt in new_opt_map:
+                        errors_opt.append(f"Baris {r_idx + 1}: Opsi `{opt_txt}` duplikat.")
+                        continue
+                    try:
+                        sc_val = float(raw_sc)
+                        sc_val = int(sc_val) if sc_val.is_integer() else round(sc_val, 2)
+                    except (ValueError, TypeError):
+                        errors_opt.append(f"Baris {r_idx + 1}: Skor harus berupa angka 0–100.")
+                        continue
+                    new_opt_map[opt_txt] = sc_val
+
+                if errors_opt:
+                    st.error("⚠️ Gagal menyimpan karena ada kesalahan:\n\n" + "\n".join(f"- {e}" for e in errors_opt))
+                elif not new_opt_map:
+                    st.warning("⚠️ Minimal harus ada 1 opsi jawaban.")
+                else:
+                    cfg = get_current_survey_config()
+                    cfg["scoring_map"][selected_resp_code] = new_opt_map
+                    save_res = save_survey_config(cfg)
+                    if save_res.get("success"):
+                        st.success(f"✅ Berhasil menyimpan **{len(new_opt_map)} opsi jawaban** untuk Kode Respons `{selected_resp_code}`!")
+                        st.rerun()
+                    else:
+                        st.error("❌ Gagal menyimpan perubahan opsi jawaban.")
+
+    # -------------------------------------------------------------
+    # TAB 5: RESET KE DEFAULT
     # -------------------------------------------------------------
     with tab_reset:
         st.markdown("#### 🔄 Kembalikan ke Pengaturan Bawaan (Default)")
-        st.warning("Tindakan ini akan menghapus seluruh penyesuaian pertanyaan, judul dimensi, dan sub-dimensi yang pernah disimpan admin, lalu mengembalikannya ke standar bawaan di `scoring_map.py`. Data jawaban responden yang sudah tersimpan **tidak akan terhapus**.")
-        confirm_reset = st.checkbox("Saya yakin ingin mengembalikan seluruh pertanyaan, judul dimensi, dan sub-dimensi ke default bawaan.", key="confirm_reset_survey_cfg")
+        st.warning("Tindakan ini akan menghapus seluruh penyesuaian pertanyaan, judul dimensi, sub-dimensi, dan opsi jawaban yang pernah disimpan admin, lalu mengembalikannya ke standar bawaan di `scoring_map.py`. Data jawaban responden yang sudah tersimpan **tidak akan terhapus**.")
+        confirm_reset = st.checkbox("Saya yakin ingin mengembalikan seluruh pertanyaan, judul dimensi, sub-dimensi, dan opsi jawaban ke default bawaan.", key="confirm_reset_survey_cfg")
         if st.button("🔄 Reset ke Default Sekarang", type="secondary", disabled=not confirm_reset):
             reset_survey_config()
             st.success("✅ Konfigurasi survei berhasil dikembalikan ke default bawaan!")
