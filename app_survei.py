@@ -1088,7 +1088,7 @@ if menu == "📝 Form Survei":
     st.markdown("""
     <div class="hero-banner">
         <h1>📋 Formulir Survei Psikologi Kerja</h1>
-        <p>Survei ini bertujuan untuk memetakan kondisi beban kerja, kepemimpinan, dan kesejahteraan psikologis karyawan di lingkungan kerja Bina Pengujian K3.</p>
+        <p>Survei ini bertujuan untuk memetakan kondisi beban kerja, kepemimpinan, dan kesejahteraan psikologis karyawan di lingkungan kerja Direktorat Pengujian, Promosi, dan Pengendalian K3.</p>
     </div>
     """, unsafe_allow_html=True)
 
@@ -1587,11 +1587,11 @@ if menu == "📝 Form Survei":
         with st.container(border=True):
             st.markdown("#### ℹ️ Catatan & Informasi untuk Responden")
             st.markdown("""
-            Terima kasih atas partisipasi Bapak/Ibu dalam kegiatan Survei Pemetaan Faktor Psikososial Pegawai di lingkungan Direktorat Bina Pengujian Keselamatan dan Kesehatan Kerja, Kementerian Ketenagakerjaan. Kegiatan ini bertujuan untuk memperoleh gambaran objektif mengenai kondisi lingkungan kerja serta aspek psikososial pegawai seperti tuntutan pekerjaan, dukungan rekan kerja dan pimpinan, serta dinamika organisasi, yang selanjutnya akan digunakan sebagai dasar perumusan kebijakan dan program pengendalian faktor psikososial.
+            Terima kasih atas partisipasi Bapak/Ibu dalam kegiatan Survei Pemetaan Faktor Psikososial Pegawai di lingkungan Direktorat Pengujian, Promosi, dan Pengendalian Keselamatan dan Kesehatan Kerja, Kementerian Ketenagakerjaan. Kegiatan ini bertujuan untuk memperoleh gambaran objektif mengenai kondisi lingkungan kerja serta aspek psikososial pegawai seperti tuntutan pekerjaan, dukungan rekan kerja dan pimpinan, serta dinamika organisasi, yang selanjutnya akan digunakan sebagai dasar perumusan kebijakan dan program pengendalian faktor psikososial.
 
             Seluruh data dan jawaban yang Bapak/Ibu berikan dijaga kerahasiaannya, bersifat anonim, dan tidak digunakan untuk penilaian kinerja individu. Hasil survei ini akan diolah serta dianalisis secara agregat (kelompok) dan hanya dimanfaatkan untuk kepentingan evaluasi lingkungan kerja serta pengembangan organisasi.
 
-            Partisipasi Bapak/Ibu sangat berarti dalam mendukung komitmen Direktorat Bina Pengujian Keselamatan dan Kesehatan Kerja untuk menciptakan tempat kerja yang aman, sehat, nyaman, dan produktif, serta menjadi bagian dari upaya bersama membangun budaya K3 yang peduli terhadap kesejahteraan psikososial seluruh pegawai.
+            Partisipasi Bapak/Ibu sangat berarti dalam mendukung komitmen Direktorat Pengujian, Promosi, dan Pengendalian Keselamatan dan Kesehatan Kerja untuk menciptakan tempat kerja yang aman, sehat, nyaman, dan produktif, serta menjadi bagian dari upaya bersama membangun budaya K3 yang peduli terhadap kesejahteraan psikososial seluruh pegawai.
             """)
             st.caption(f"Status Sistem: {storage_info}")
 
