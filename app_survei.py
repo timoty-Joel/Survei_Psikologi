@@ -645,7 +645,7 @@ def dialog_top_favorable(sub_name, sub_score, df_scope):
     - Pertahankan praktik positif, sistem apresiasi, dan komunikasi yang sudah berjalan baik pada aspek ini.
     """)
 
-@st.dialog("🔴 Analitik Titik Kritis: Beban Kerja / Stressor Tertinggi", width="large")
+@st.dialog("🔴 Analitik Titik Kritis: Beban Kerja / Stressor", width="large")
 def dialog_top_unfavorable(sub_name, sub_score, df_scope):
     lbl = SUBDIMENSION_LABELS.get(sub_name, {"en": sub_name, "id": sub_name})
     st.markdown(f"### 🔴 {lbl['en']} ({lbl['id']})")
@@ -658,7 +658,7 @@ def dialog_top_unfavorable(sub_name, sub_score, df_scope):
         st.metric("Tingkat Prioritas", "🔴 Prioritas Intervensi K3")
         
     st.markdown("<div style='height: 10px;'></div>", unsafe_allow_html=True)
-    st.markdown("#### 🏢 Bidang Kerja Paling Terbebani oleh Aspek Ini")
+    st.markdown("#### 🏢 Bidang Kerja Yang Terbebani oleh Aspek Ini")
     col_s = SUBDIMENSION_COLUMNS.get(sub_name)
     if col_s and col_s in df_scope.columns and "Bidang" in df_scope.columns:
         b_df = df_scope.groupby("Bidang")[col_s].mean().reset_index()
@@ -926,7 +926,7 @@ def render_hook_dashboard(df_filtered, df):
                     })
 
     # --- BAGIAN 1: KARTU HIGHLIGHT PSIKOSOSIAL KERJA ---
-    st.markdown("#### 🏆 Highlight Faktor Psikososial Kerja")
+    st.markdown("#### 🏆 Highlight Faktor Psikososial Kerja Secara Keseluruhan")
     col_h1, col_h2, col_h3, col_h4, col_h5 = st.columns(5)
 
     # 1. Dimensi Tertinggi
@@ -934,7 +934,7 @@ def render_hook_dashboard(df_filtered, df):
         with st.container(border=True):
             st.markdown(f"""
             <div style="min-height: 140px; margin-bottom: 8px;">
-                <span class="hook-tag hook-tag-blue">📊 Dimensi Tertinggi</span>
+                <span class="hook-tag hook-tag-blue">📊 Skor Dimensi Tertinggi</span>
                 <div class="hook-val">{top_dim_score:.1f} <span style="font-size:13px;color:#64748b;">/100</span></div>
                 <div class="hook-title">{top_dim_meta.get('icon', '📁')} {top_dim_meta.get('short', top_dim)}</div>
                 <div class="hook-text">Rata-rata skor dimensi tertinggi. Kategori: <b>{top_dim_level}</b>.</div>
@@ -948,7 +948,7 @@ def render_hook_dashboard(df_filtered, df):
         with st.container(border=True):
             st.markdown(f"""
             <div style="min-height: 140px; margin-bottom: 8px;">
-                <span class="hook-tag hook-tag-purple">📉 Dimensi Terendah</span>
+                <span class="hook-tag hook-tag-purple">📉 Skor Dimensi Terendah</span>
                 <div class="hook-val">{low_dim_score:.1f} <span style="font-size:13px;color:#64748b;">/100</span></div>
                 <div class="hook-title">{low_dim_meta.get('icon', '📁')} {low_dim_meta.get('short', low_dim)}</div>
                 <div class="hook-text">Rata-rata skor dimensi terendah. Kategori: <b>{low_dim_level}</b>.</div>
@@ -962,7 +962,7 @@ def render_hook_dashboard(df_filtered, df):
         with st.container(border=True):
             st.markdown(f"""
             <div style="min-height: 140px; margin-bottom: 8px;">
-                <span class="hook-tag hook-tag-green">🟢 Kekuatan Utama</span>
+                <span class="hook-tag hook-tag-green">🟢 Skor Kekuatan Utama</span>
                 <div class="hook-val">{top_fav_score:.1f} <span style="font-size:13px;color:#64748b;">/100</span></div>
                 <div class="hook-title">{top_fav_lbl['en']}</div>
                 <div class="hook-text">({top_fav_lbl['id']}). Aspek positif paling kuat di organisasi.</div>
@@ -976,7 +976,7 @@ def render_hook_dashboard(df_filtered, df):
         with st.container(border=True):
             st.markdown(f"""
             <div style="min-height: 140px; margin-bottom: 8px;">
-                <span class="hook-tag hook-tag-red">🔴 Titik Kritis Beban</span>
+                <span class="hook-tag hook-tag-red">🔴 Skor Titik Kritis Beban</span>
                 <div class="hook-val">{top_unfav_score:.1f} <span style="font-size:13px;color:#64748b;">/100</span></div>
                 <div class="hook-title">{top_unfav_lbl['en']}</div>
                 <div class="hook-text">({top_unfav_lbl['id']}). Pemicu beban kerja/stres tertinggi.</div>
@@ -1064,7 +1064,7 @@ def render_hook_dashboard(df_filtered, df):
     st.markdown("<div style='height: 18px;'></div>", unsafe_allow_html=True)
 
     # --- BAGIAN 3: KARTU HIGHLIGHT DIMENSI TERTINGGI PER BIDANG KERJA ---
-    st.markdown("#### 🏢 Dimensi Tertinggi Berdasarkan Bidang Kerja")
+    st.markdown("#### 🏢 Dimensi Tertinggi Per Bidang Kerja")
     st.caption("Dimensi faktor psikososial yang mencatat rata-rata skor tertinggi pada masing-masing unit/bidang kerja.")
 
     if top_dim_per_bidang:

@@ -27,8 +27,7 @@ SCORING_MAP = {
 PILIHAN_5M = [
     "Teman kerja",
     "Atasan / Pimpinan",
-    "Masyarakat/Pengguna Layanan/Pihak Luar",
-    "Tidak Ada"
+    "Masyarakat/Pengguna Layanan/Pihak Luar"
 ]
 
 def get_question_options(code):
