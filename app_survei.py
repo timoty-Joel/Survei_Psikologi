@@ -59,6 +59,12 @@ st.markdown("""
     html, body, [class*="css"] {
         font-family: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, sans-serif;
     }
+
+    /* Hides the "Created by..." profile container and avatar */
+    div[class^="_profileContainer_"],
+    div[class^="viewerBadge_container__"] {
+        display: none !important;
+    }
     
     /* Header Card */
     .hero-banner {
