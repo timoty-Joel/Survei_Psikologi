@@ -1095,15 +1095,15 @@ if menu == "📝 Form Survei":
             st.markdown("""
             #### **Yth. Bapak/Ibu Pegawai,**
 
-            Kegiatan ini merupakan bagian dari upaya identifikasi dan deteksi dini faktor psikososial serta kondisi stres kerja di lingkungan Direktorat Bina Pengujian Keselamatan dan Kesehatan Kerja.
+            Kegiatan ini merupakan bagian dari upaya identifikasi dan deteksi dini faktor psikososial serta kondisi stres kerja di lingkungan Direktorat Pengujian, Promosi, dan Pengendalian Keselamatan dan Kesehatan Kerja.
 
-            Pengisian kuesioner ini bertujuan untuk memperoleh gambaran mengenai kondisi faktor psikososial dan stres kerja di lingkungan kerja. Hasil screening akan digunakan sebagai bahan evaluasi dan pemetaan kondisi psikososial pegawai serta sebagai dasar pertimbangan dalam upaya peningkatan kesejahteraan psikologis dan lingkungan kerja yang lebih sehat.
+            Pengisian kuesioner ini bertujuan memperoleh gambaran mengenai kondisi faktor psikososial dan stres kerja di unit kerja. Hasil screening akan digunakan sebagai bahan evaluasi dan pemetaan kondisi psikososial pegawai, serta sebagai dasar pertimbangan dalam menyusun upaya peningkatan kesejahteraan psikologis dan lingkungan kerja yang lebih sehat.
 
-            Partisipasi Bapak/Ibu dalam kegiatan ini bersifat sukarela. Seluruh informasi dan jawaban yang diberikan akan dijaga kerahasiaannya serta digunakan hanya untuk kepentingan screening dan evaluasi. Hasil pengukuran akan disajikan secara agregat (kelompok) dan tidak dimaksudkan untuk menilai kinerja maupun memberikan diagnosis psikologis terhadap individu.
+            Partisipasi Bapak/Ibu bersifat sukarela. Seluruh informasi dan jawaban yang diberikan akan dijaga kerahasiaannya dan digunakan hanya untuk kepentingan screening serta evaluasi program. Hasil pengukuran akan disajikan secara agregat (kelompok) dan tidak digunakan untuk menilai kinerja individu maupun menetapkan diagnosis klinis atau psikologis.
 
             Bapak/Ibu berhak untuk tidak melanjutkan atau menghentikan pengisian kuesioner kapan saja tanpa konsekuensi apa pun.
 
-            Dengan melanjutkan pengisian kuesioner, Bapak/Ibu menyatakan bahwa telah membaca, memahami, dan menyetujui ketentuan partisipasi dalam kegiatan screening ini.
+            Dengan melanjutkan pengisian kuesioner ini, Bapak/Ibu menyatakan telah membaca, memahami, dan menyetujui ketentuan partisipasi dalam kegiatan screening ini.
 
             """)
 
