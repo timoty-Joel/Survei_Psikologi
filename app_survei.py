@@ -20,7 +20,10 @@ from scoring_map import (
     SUBDIMENSION_POLARITY,
     get_score_level,
     get_subdimension_status,
-    SUBDIMENSION_LABELS
+    SUBDIMENSION_LABELS,
+    VALID_RESPONSE_CODES,
+    get_current_survey_config,
+    get_subdimension_display_name
 )
 
 from data_manager import (
@@ -28,8 +31,15 @@ from data_manager import (
     save_survey_response,
     is_gsheets_configured,
     convert_df_to_excel,
-    LOCAL_DATA_FILE
+    LOCAL_DATA_FILE,
+    SURVEY_CONFIG_FILE,
+    load_survey_config,
+    save_survey_config,
+    reset_survey_config
 )
+
+# Muat konfigurasi survei dinamis (pertanyaan, judul dimensi, dan sub-dimensi)
+_, config_source_info = load_survey_config()
 
 # =====================================================================
 # 1. KONFIGURASI HALAMAN & TEMA CSS
@@ -335,7 +345,7 @@ with st.sidebar:
         # --- TAMPILAN KHUSUS ADMIN ---
         st.markdown("<span class='badge-success' style='display:inline-block; margin-bottom:12px;'>👨‍💼 Mode Administrator</span>", unsafe_allow_html=True)
         
-        admin_options = ["📊 Dashboard Hasil Survei", "📝 Form Survei", "⚙️ Konfigurasi Spreadsheet"]
+        admin_options = ["📊 Dashboard Hasil Survei", "📝 Form Survei", "🛠️ Kelola Pertanyaan", "⚙️ Konfigurasi Spreadsheet"]
         current_idx = admin_options.index(st.session_state["active_menu"]) if st.session_state["active_menu"] in admin_options else 0
         
         menu = st.radio(
@@ -1345,12 +1355,13 @@ if menu == "📝 Form Survei":
                 saved_val = st.session_state["answers"].get(qid, None)
 
             # Header Sub-Dimensi jika berganti
+            sub_display = get_subdimension_display_name(sub_name) if sub_name else ""
             if sub_name and sub_name != last_sub:
                 last_sub = sub_name
                 st.markdown(f"""
                 <div style="background: linear-gradient(135deg, #f0fdfa 0%, #e0f2fe 100%); border-left: 4px solid #0284c7; padding: 12px 18px; border-radius: 8px; margin: 22px 0 14px 0; box-shadow: 0 1px 3px rgba(0,0,0,0.03);">
                     <div style="font-size: 11px; font-weight: 700; color: #0284c7; text-transform: uppercase; letter-spacing: 0.5px;">📌 Sub-Dimensi</div>
-                    <div style="font-size: 15px; font-weight: 700; color: #0f172a; margin-top: 2px;">{sub_name}</div>
+                    <div style="font-size: 15px; font-weight: 700; color: #0f172a; margin-top: 2px;">{sub_display}</div>
                     {f"<div style='font-size: 12.5px; color: #475569; margin-top: 3px; font-style: italic;'>{sub_note}</div>" if sub_note else ""}
                 </div>
                 """, unsafe_allow_html=True)
@@ -1382,7 +1393,7 @@ if menu == "📝 Form Survei":
                     <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px;">
                         <div>
                             <span class="question-id-badge">{qid}</span>
-                            <span style="font-size: 11.5px; color: #64748b; font-weight: 600; margin-left: 6px;">• {sub_name}</span>
+                            <span style="font-size: 11.5px; color: #64748b; font-weight: 600; margin-left: 6px;">• {sub_display}</span>
                         </div>
                         {status_badge}
                     </div>
@@ -2160,7 +2171,259 @@ elif menu == "📊 Dashboard Hasil Survei":
                         st.error(f"Gagal generate file Excel: {e}")
 
 # =====================================================================
-# 6. HALAMAN 3: PENGATURAN & GOOGLE SHEETS
+# 6. HALAMAN 3: KELOLA PERTANYAAN, DIMENSI, & SUB-DIMENSI (KHUSUS ADMIN)
+# =====================================================================
+elif menu == "🛠️ Kelola Pertanyaan":
+
+    # Verifikasi Hak Akses Admin
+    if not st.session_state.get("is_admin", False):
+        st.error("🔒 Akses Ditolak: Halaman Kelola Pertanyaan hanya dapat diakses oleh Administrator.")
+        st.stop()
+
+    st.markdown("""
+    <div class="hero-banner">
+        <h1>🛠️ Kelola Pertanyaan, Dimensi & Sub-Dimensi</h1>
+        <p>Edit teks pernyataan survei, judul & deskripsi dimensi, serta nama dan sifat sub-dimensi secara langsung tanpa mengubah kode program.</p>
+    </div>
+    """, unsafe_allow_html=True)
+
+    st.info(
+        f"📡 **Sumber Konfigurasi Aktif:** `{config_source_info}` — "
+        f"Perubahan disimpan ke `{SURVEY_CONFIG_FILE}`"
+        + (" dan disinkronkan ke worksheet `Konfigurasi_Survei` di Google Sheets." if is_gsheets_configured() else ".")
+    )
+
+    tab_q, tab_dim, tab_sub, tab_reset = st.tabs([
+        "📝 Edit Pertanyaan",
+        "📁 Edit Judul Dimensi",
+        "📌 Edit Sub-Dimensi",
+        "🔄 Reset Default"
+    ])
+
+    # -------------------------------------------------------------
+    # TAB 1: EDIT PERTANYAAN PER DIMENSI
+    # -------------------------------------------------------------
+    with tab_q:
+        st.markdown("#### 📝 Daftar & Editor Pertanyaan Survei")
+        st.caption("Pilih dimensi yang ingin diedit. Anda dapat mengubah teks pertanyaan, kode respons, sub-dimensi, menambah baris baru, atau menghapus baris.")
+
+        selected_edit_cat = st.selectbox(
+            "📁 Pilih Dimensi:",
+            options=categories_list,
+            format_func=lambda k: f"{CATEGORY_METADATA.get(k, {}).get('icon', '📁')} {CATEGORY_METADATA.get(k, {}).get('label', k)} ({len(SURVEY_QUESTIONS.get(k, []))} butir)",
+            key="admin_edit_q_cat"
+        )
+
+        cat_questions = SURVEY_QUESTIONS.get(selected_edit_cat, [])
+        cat_subs = SUBDIMENSIONS_BY_CATEGORY.get(selected_edit_cat, [])
+        # Pastikan sub yang sudah ada pada pertanyaan ikut tersedia di dropdown
+        sub_options_for_cat = list(dict.fromkeys(cat_subs + [q.get("sub", "") for q in cat_questions if q.get("sub")]))
+
+        q_rows = []
+        for q in cat_questions:
+            q_rows.append({
+                "Kode Pertanyaan": q.get("id", ""),
+                "Pernyataan": q.get("text", ""),
+                "Sub-Dimensi": q.get("sub", sub_options_for_cat[0] if sub_options_for_cat else ""),
+                "Kode Respons": str(q.get("code", "1")),
+                "Catatan Sub (Opsional)": q.get("sub_note", "")
+            })
+
+        df_q_edit = pd.DataFrame(q_rows)
+        edited_q_df = st.data_editor(
+            df_q_edit,
+            use_container_width=True,
+            num_rows="dynamic",
+            hide_index=False,
+            column_config={
+                "Kode Pertanyaan": st.column_config.TextColumn("Kode Pertanyaan", width="small", required=True),
+                "Pernyataan": st.column_config.TextColumn("Teks Pernyataan", width="large", required=True),
+                "Sub-Dimensi": st.column_config.SelectboxColumn("Sub-Dimensi (Kunci)", options=sub_options_for_cat, width="medium", required=True),
+                "Kode Respons": st.column_config.SelectboxColumn("Kode Respons", options=VALID_RESPONSE_CODES, width="small", required=True),
+                "Catatan Sub (Opsional)": st.column_config.TextColumn("Catatan Sub (Opsional)", width="medium"),
+            },
+            key=f"admin_q_editor_{selected_edit_cat}"
+        )
+
+        if st.button("💾 Simpan Perubahan Pertanyaan Dimensi Ini", type="primary", use_container_width=True, key="btn_save_admin_q"):
+            new_q_list = []
+            errors_q = []
+            seen_ids = set()
+            for r_idx, row in edited_q_df.iterrows():
+                qid = str(row.get("Kode Pertanyaan", "") or "").strip()
+                qtext = str(row.get("Pernyataan", "") or "").strip()
+                qsub = str(row.get("Sub-Dimensi", "") or "").strip()
+                qcode = str(row.get("Kode Respons", "") or "").strip()
+                qnote = str(row.get("Catatan Sub (Opsional)", "") or "").strip()
+
+                if not qid and not qtext:
+                    continue
+                if not qid:
+                    errors_q.append(f"Baris {r_idx + 1}: Kode Pertanyaan tidak boleh kosong.")
+                elif qid in seen_ids:
+                    errors_q.append(f"Baris {r_idx + 1}: Kode Pertanyaan `{qid}` duplikat.")
+                seen_ids.add(qid)
+
+                if not qtext:
+                    errors_q.append(f"Baris {r_idx + 1}: Teks Pernyataan tidak boleh kosong.")
+                if qcode not in VALID_RESPONSE_CODES:
+                    errors_q.append(f"Baris {r_idx + 1}: Kode Respons `{qcode}` tidak valid.")
+
+                item = {
+                    "id": qid,
+                    "text": qtext,
+                    "code": qcode,
+                    "sub": qsub or (sub_options_for_cat[0] if sub_options_for_cat else selected_edit_cat)
+                }
+                if qnote:
+                    item["sub_note"] = qnote
+                new_q_list.append(item)
+
+            if errors_q:
+                st.error("⚠️ Gagal menyimpan karena ada kesalahan:\n\n" + "\n".join(f"- {e}" for e in errors_q))
+            elif not new_q_list:
+                st.warning("⚠️ Minimal harus ada 1 pertanyaan dalam satu dimensi.")
+            else:
+                cfg = get_current_survey_config()
+                cfg["survey_questions"][selected_edit_cat] = new_q_list
+                save_res = save_survey_config(cfg)
+                if save_res.get("success"):
+                    st.success(f"✅ Berhasil menyimpan **{len(new_q_list)} pertanyaan** untuk dimensi `{CATEGORY_METADATA.get(selected_edit_cat, {}).get('label', selected_edit_cat)}`!")
+                    st.rerun()
+                else:
+                    st.error("❌ Gagal menyimpan konfigurasi pertanyaan.")
+
+    # -------------------------------------------------------------
+    # TAB 2: EDIT JUDUL & DESKRIPSI DIMENSI
+    # -------------------------------------------------------------
+    with tab_dim:
+        st.markdown("#### 📁 Editor Judul & Deskripsi Dimensi")
+        st.caption("Ubah judul lengkap dimensi, nama singkat (untuk grafik), ikon, maupun teks petunjuk pengisian. Kunci kolom skor database tetap terjaga sehingga data lama tetap aman.")
+
+        dim_rows = []
+        for cat_key in categories_list:
+            meta = CATEGORY_METADATA.get(cat_key, {"label": cat_key, "short": cat_key, "icon": "📁", "desc": ""})
+            dim_rows.append({
+                "Kunci Sistem": cat_key,
+                "Ikon": meta.get("icon", "📁"),
+                "Judul Dimensi": meta.get("label", cat_key),
+                "Nama Singkat (Grafik)": meta.get("short", cat_key),
+                "Deskripsi / Petunjuk": meta.get("desc", "")
+            })
+
+        df_dim_edit = pd.DataFrame(dim_rows)
+        edited_dim_df = st.data_editor(
+            df_dim_edit,
+            use_container_width=True,
+            hide_index=True,
+            disabled=["Kunci Sistem"],
+            column_config={
+                "Kunci Sistem": st.column_config.TextColumn("Kunci Sistem (Tetap)", width="medium"),
+                "Ikon": st.column_config.TextColumn("Ikon", width="small"),
+                "Judul Dimensi": st.column_config.TextColumn("Judul Lengkap Dimensi", width="large", required=True),
+                "Nama Singkat (Grafik)": st.column_config.TextColumn("Nama Singkat (Grafik)", width="medium", required=True),
+                "Deskripsi / Petunjuk": st.column_config.TextColumn("Deskripsi / Petunjuk Pengisian", width="large"),
+            },
+            key="admin_dim_editor"
+        )
+
+        if st.button("💾 Simpan Perubahan Judul Dimensi", type="primary", use_container_width=True, key="btn_save_admin_dim"):
+            cfg = get_current_survey_config()
+            for _, row in edited_dim_df.iterrows():
+                ckey = str(row["Kunci Sistem"])
+                label_val = str(row.get("Judul Dimensi", "") or "").strip() or ckey
+                short_val = str(row.get("Nama Singkat (Grafik)", "") or "").strip() or label_val
+                icon_val = str(row.get("Ikon", "") or "").strip() or "📁"
+                desc_val = str(row.get("Deskripsi / Petunjuk", "") or "").strip()
+                cfg["category_metadata"][ckey] = {
+                    "label": label_val,
+                    "short": short_val,
+                    "icon": icon_val,
+                    "desc": desc_val
+                }
+            save_res = save_survey_config(cfg)
+            if save_res.get("success"):
+                st.success("✅ Judul dan deskripsi dimensi berhasil diperbarui!")
+                st.rerun()
+            else:
+                st.error("❌ Gagal menyimpan perubahan judul dimensi.")
+
+    # -------------------------------------------------------------
+    # TAB 3: EDIT NAMA & SIFAT SUB-DIMENSI
+    # -------------------------------------------------------------
+    with tab_sub:
+        st.markdown("#### 📌 Editor Nama & Sifat Sub-Dimensi")
+        st.caption("Ubah nama tampilan sub-dimensi (Inggris/Utama & Indonesia) serta sifat polaritasnya (`Favorable` / `Unfavorable`). Perubahan akan langsung terlihat di Form Survei dan Dashboard.")
+
+        sub_cat_filter = st.selectbox(
+            "Filter Berdasarkan Dimensi:",
+            options=["SEMUA"] + categories_list,
+            format_func=lambda k: "📋 Semua Dimensi" if k == "SEMUA" else f"{CATEGORY_METADATA.get(k, {}).get('icon', '📁')} {CATEGORY_METADATA.get(k, {}).get('label', k)}",
+            key="admin_edit_sub_cat_filter"
+        )
+
+        target_cats = categories_list if sub_cat_filter == "SEMUA" else [sub_cat_filter]
+        sub_rows = []
+        for ckey in target_cats:
+            c_short = CATEGORY_METADATA.get(ckey, {}).get("short", ckey)
+            for s_key in SUBDIMENSIONS_BY_CATEGORY.get(ckey, []):
+                lbl = SUBDIMENSION_LABELS.get(s_key, {"en": s_key, "id": s_key})
+                pol = SUBDIMENSION_POLARITY.get(s_key, "Favorable")
+                sub_rows.append({
+                    "Dimensi": c_short,
+                    "Kunci Sub-Dimensi": s_key,
+                    "Nama Utama / Inggris": lbl.get("en", s_key),
+                    "Nama Indonesia": lbl.get("id", s_key),
+                    "Sifat": pol
+                })
+
+        df_sub_edit = pd.DataFrame(sub_rows)
+        edited_sub_df = st.data_editor(
+            df_sub_edit,
+            use_container_width=True,
+            hide_index=True,
+            disabled=["Dimensi", "Kunci Sub-Dimensi"],
+            column_config={
+                "Dimensi": st.column_config.TextColumn("Dimensi", width="small"),
+                "Kunci Sub-Dimensi": st.column_config.TextColumn("Kunci Sistem (Tetap)", width="medium"),
+                "Nama Utama / Inggris": st.column_config.TextColumn("Nama Utama / Inggris", width="medium", required=True),
+                "Nama Indonesia": st.column_config.TextColumn("Nama Indonesia", width="medium", required=True),
+                "Sifat": st.column_config.SelectboxColumn("Sifat", options=["Favorable", "Unfavorable"], width="small", required=True),
+            },
+            key=f"admin_sub_editor_{sub_cat_filter}"
+        )
+
+        if st.button("💾 Simpan Perubahan Sub-Dimensi", type="primary", use_container_width=True, key="btn_save_admin_sub"):
+            cfg = get_current_survey_config()
+            for _, row in edited_sub_df.iterrows():
+                skey = str(row["Kunci Sub-Dimensi"])
+                en_val = str(row.get("Nama Utama / Inggris", "") or "").strip() or skey
+                id_val = str(row.get("Nama Indonesia", "") or "").strip() or en_val
+                pol_val = str(row.get("Sifat", "Favorable") or "Favorable").strip()
+                cfg["subdimension_labels"][skey] = {"en": en_val, "id": id_val}
+                if pol_val in ("Favorable", "Unfavorable"):
+                    cfg["subdimension_polarity"][skey] = pol_val
+            save_res = save_survey_config(cfg)
+            if save_res.get("success"):
+                st.success("✅ Nama dan sifat sub-dimensi berhasil diperbarui!")
+                st.rerun()
+            else:
+                st.error("❌ Gagal menyimpan perubahan sub-dimensi.")
+
+    # -------------------------------------------------------------
+    # TAB 4: RESET KE DEFAULT
+    # -------------------------------------------------------------
+    with tab_reset:
+        st.markdown("#### 🔄 Kembalikan ke Pengaturan Bawaan (Default)")
+        st.warning("Tindakan ini akan menghapus seluruh penyesuaian pertanyaan, judul dimensi, dan sub-dimensi yang pernah disimpan admin, lalu mengembalikannya ke standar bawaan di `scoring_map.py`. Data jawaban responden yang sudah tersimpan **tidak akan terhapus**.")
+        confirm_reset = st.checkbox("Saya yakin ingin mengembalikan seluruh pertanyaan, judul dimensi, dan sub-dimensi ke default bawaan.", key="confirm_reset_survey_cfg")
+        if st.button("🔄 Reset ke Default Sekarang", type="secondary", disabled=not confirm_reset):
+            reset_survey_config()
+            st.success("✅ Konfigurasi survei berhasil dikembalikan ke default bawaan!")
+            st.rerun()
+
+# =====================================================================
+# 7. HALAMAN 4: PENGATURAN & GOOGLE SHEETS
 # =====================================================================
 elif menu == "⚙️ Konfigurasi Spreadsheet":
     

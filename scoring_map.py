@@ -1,3 +1,4 @@
+import copy
 import pandas as pd
 
 # KONFIGURASI SKOR DAN JAWABAN
@@ -778,3 +779,82 @@ def compute_subdimensions_for_df(df):
             df[col_name] = data
         
     return df
+
+# =====================================================================
+# SNAPSHOT DEFAULT & PENGELOLAAN KONFIGURASI DINAMIS (ADMIN EDITOR)
+# =====================================================================
+VALID_RESPONSE_CODES = list(SCORING_MAP.keys()) + ["5M"]
+
+DEFAULT_SURVEY_QUESTIONS = copy.deepcopy(SURVEY_QUESTIONS)
+DEFAULT_CATEGORY_METADATA = copy.deepcopy(CATEGORY_METADATA)
+DEFAULT_SUBDIMENSION_LABELS = copy.deepcopy(SUBDIMENSION_LABELS)
+DEFAULT_SUBDIMENSION_POLARITY = copy.deepcopy(SUBDIMENSION_POLARITY)
+
+def get_default_survey_config():
+    """Mengembalikan salinan konfigurasi default survei (pertanyaan, dimensi, sub-dimensi)."""
+    return {
+        "survey_questions": copy.deepcopy(DEFAULT_SURVEY_QUESTIONS),
+        "category_metadata": copy.deepcopy(DEFAULT_CATEGORY_METADATA),
+        "subdimension_labels": copy.deepcopy(DEFAULT_SUBDIMENSION_LABELS),
+        "subdimension_polarity": copy.deepcopy(DEFAULT_SUBDIMENSION_POLARITY),
+    }
+
+def get_current_survey_config():
+    """Mengembalikan salinan konfigurasi survei yang sedang aktif di memori."""
+    return {
+        "survey_questions": copy.deepcopy(SURVEY_QUESTIONS),
+        "category_metadata": copy.deepcopy(CATEGORY_METADATA),
+        "subdimension_labels": copy.deepcopy(SUBDIMENSION_LABELS),
+        "subdimension_polarity": copy.deepcopy(SUBDIMENSION_POLARITY),
+    }
+
+def apply_survey_config(config):
+    """
+    Menerapkan konfigurasi survei (hasil edit admin) secara in-place ke objek
+    SURVEY_QUESTIONS, CATEGORY_METADATA, SUBDIMENSION_LABELS, dan SUBDIMENSION_POLARITY.
+    """
+    if not isinstance(config, dict):
+        return
+
+    if isinstance(config.get("survey_questions"), dict) and config["survey_questions"]:
+        SURVEY_QUESTIONS.clear()
+        SURVEY_QUESTIONS.update(copy.deepcopy(config["survey_questions"]))
+
+    if isinstance(config.get("category_metadata"), dict) and config["category_metadata"]:
+        merged_meta = copy.deepcopy(DEFAULT_CATEGORY_METADATA)
+        for k, v in config["category_metadata"].items():
+            if isinstance(v, dict):
+                base = merged_meta.get(k, {"label": k, "short": k, "icon": "📁", "desc": ""})
+                base.update(v)
+                merged_meta[k] = base
+        CATEGORY_METADATA.clear()
+        CATEGORY_METADATA.update(merged_meta)
+
+    if isinstance(config.get("subdimension_labels"), dict) and config["subdimension_labels"]:
+        merged_labels = copy.deepcopy(DEFAULT_SUBDIMENSION_LABELS)
+        for k, v in config["subdimension_labels"].items():
+            if isinstance(v, dict):
+                base = merged_labels.get(k, {"en": k, "id": k})
+                base.update(v)
+                merged_labels[k] = base
+        SUBDIMENSION_LABELS.clear()
+        SUBDIMENSION_LABELS.update(merged_labels)
+
+    if isinstance(config.get("subdimension_polarity"), dict) and config["subdimension_polarity"]:
+        merged_pol = copy.deepcopy(DEFAULT_SUBDIMENSION_POLARITY)
+        for k, v in config["subdimension_polarity"].items():
+            if v in ("Favorable", "Unfavorable"):
+                merged_pol[k] = v
+        SUBDIMENSION_POLARITY.clear()
+        SUBDIMENSION_POLARITY.update(merged_pol)
+
+def get_subdimension_display_name(sub_key):
+    """Mengembalikan nama tampilan sub-dimensi terbaru dari SUBDIMENSION_LABELS."""
+    lbl = SUBDIMENSION_LABELS.get(sub_key)
+    if not lbl:
+        return sub_key
+    en_txt = str(lbl.get("en", "")).strip()
+    id_txt = str(lbl.get("id", "")).strip()
+    if en_txt and id_txt and en_txt.lower() != id_txt.lower():
+        return f"{en_txt} / {id_txt}"
+    return en_txt or id_txt or sub_key

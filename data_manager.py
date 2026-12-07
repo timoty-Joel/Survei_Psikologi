@@ -1,5 +1,6 @@
 import os
 import io
+import json
 import datetime
 import random
 import pandas as pd
@@ -20,10 +21,14 @@ from scoring_map import (
     compute_subdimensions_for_df,
     TRAP_QUESTIONS,
     validate_survey_response,
-    compute_validity_for_df
+    compute_validity_for_df,
+    get_default_survey_config,
+    apply_survey_config
 )
 
 LOCAL_DATA_FILE = "data_survei.csv"
+SURVEY_CONFIG_FILE = "survey_config.json"
+GSHEET_CONFIG_WORKSHEET = "Konfigurasi_Survei"
 
 def is_gsheets_configured():
     """Mengecek apakah kredensial gsheets telah terisi di st.secrets"""
@@ -303,3 +308,99 @@ def convert_df_to_excel(df):
         df.to_excel(writer, index=False, sheet_name='Survei_ErgoPsiko')
     processed_data = output.getvalue()
     return processed_data
+
+def load_survey_config():
+    """
+    Memuat konfigurasi dinamis survei (pertanyaan, judul dimensi, sub-dimensi)
+    dari Google Sheets (worksheet Konfigurasi_Survei) jika tersedia,
+    atau dari file lokal survey_config.json, lalu menerapkannya ke scoring_map.
+    """
+    # 1. Coba baca dari Google Sheets jika terkonfigurasi
+    conn = get_gsheets_connection()
+    if conn is not None:
+        try:
+            df_cfg = conn.read(worksheet=GSHEET_CONFIG_WORKSHEET, ttl="0m")
+            if df_cfg is not None and not df_cfg.empty and "config_json" in df_cfg.columns:
+                raw_json = str(df_cfg["config_json"].iloc[0]).strip()
+                if raw_json:
+                    cfg = json.loads(raw_json)
+                    apply_survey_config(cfg)
+                    return cfg, "Google Sheets (Konfigurasi_Survei)"
+        except Exception:
+            pass
+
+    # 2. Coba baca dari file JSON lokal
+    if os.path.exists(SURVEY_CONFIG_FILE):
+        try:
+            with open(SURVEY_CONFIG_FILE, "r", encoding="utf-8") as f:
+                cfg = json.load(f)
+            if isinstance(cfg, dict):
+                apply_survey_config(cfg)
+                return cfg, f"File Lokal ({SURVEY_CONFIG_FILE})"
+        except Exception:
+            pass
+
+    # 3. Fallback ke konfigurasi bawaan
+    default_cfg = get_default_survey_config()
+    apply_survey_config(default_cfg)
+    return default_cfg, "Default Bawaan (scoring_map.py)"
+
+def save_survey_config(config):
+    """
+    Menyimpan konfigurasi survei hasil edit admin ke file lokal survey_config.json
+    dan Google Sheets (worksheet Konfigurasi_Survei) jika aktif, lalu menerapkannya langsung.
+    """
+    apply_survey_config(config)
+
+    local_saved = False
+    try:
+        with open(SURVEY_CONFIG_FILE, "w", encoding="utf-8") as f:
+            json.dump(config, f, ensure_ascii=False, indent=2)
+        local_saved = True
+    except Exception as e:
+        print(f"Error saving survey config to local JSON: {e}")
+
+    gsheet_saved = False
+    conn = get_gsheets_connection()
+    if conn is not None:
+        try:
+            payload = pd.DataFrame([{
+                "updated_at": datetime.datetime.now().strftime("%Y-%m-%d %H:%M:%S"),
+                "config_json": json.dumps(config, ensure_ascii=False)
+            }])
+            conn.update(worksheet=GSHEET_CONFIG_WORKSHEET, data=payload)
+            gsheet_saved = True
+        except Exception as e:
+            print(f"Error saving survey config to Google Sheets: {e}")
+
+    return {
+        "success": local_saved or gsheet_saved,
+        "local_saved": local_saved,
+        "gsheet_saved": gsheet_saved
+    }
+
+def reset_survey_config():
+    """Mengembalikan konfigurasi survei ke default bawaan scoring_map.py."""
+    default_cfg = get_default_survey_config()
+    apply_survey_config(default_cfg)
+
+    if os.path.exists(SURVEY_CONFIG_FILE):
+        try:
+            os.remove(SURVEY_CONFIG_FILE)
+        except Exception:
+            pass
+
+    gsheet_saved = False
+    conn = get_gsheets_connection()
+    if conn is not None:
+        try:
+            payload = pd.DataFrame([{
+                "updated_at": datetime.datetime.now().strftime("%Y-%m-%d %H:%M:%S"),
+                "config_json": json.dumps(default_cfg, ensure_ascii=False)
+            }])
+            conn.update(worksheet=GSHEET_CONFIG_WORKSHEET, data=payload)
+            gsheet_saved = True
+        except Exception as e:
+            print(f"Error resetting survey config in Google Sheets: {e}")
+
+    return {"success": True, "gsheet_saved": gsheet_saved}
