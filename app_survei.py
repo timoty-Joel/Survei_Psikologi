@@ -25,7 +25,12 @@ from scoring_map import (
     PILIHAN_5M,
     VALID_RESPONSE_CODES,
     get_current_survey_config,
-    get_subdimension_display_name
+    get_subdimension_display_name,
+    DASS42_OPTIONS,
+    DASS42_QUESTIONS,
+    DASS42_SUBSCALE_COLUMNS,
+    DASS42_SEVERITY_ORDER,
+    get_dass42_severity
 )
 
 from data_manager import (
@@ -34,10 +39,13 @@ from data_manager import (
     is_gsheets_configured,
     convert_df_to_excel,
     LOCAL_DATA_FILE,
+    LOCAL_DASS42_FILE,
     SURVEY_CONFIG_FILE,
     load_survey_config,
     save_survey_config,
-    reset_survey_config
+    reset_survey_config,
+    load_dass42_data,
+    save_dass42_response
 )
 
 # Muat konfigurasi survei dinamis (pertanyaan, judul dimensi, dan sub-dimensi)
@@ -321,6 +329,9 @@ try:
 except Exception:
     pass
 
+if "selected_questionnaire" not in st.session_state:
+    st.session_state["selected_questionnaire"] = None
+
 if "consent_given" not in st.session_state:
     st.session_state["consent_given"] = False
 
@@ -344,6 +355,9 @@ if "biodata" not in st.session_state:
 
 if "answers" not in st.session_state:
     st.session_state["answers"] = {}
+
+if "answers_dass42" not in st.session_state:
+    st.session_state["answers_dass42"] = {}
 
 if "submission_result" not in st.session_state:
     st.session_state["submission_result"] = None
@@ -1092,26 +1106,352 @@ def render_hook_dashboard(df_filtered, df):
 
     st.markdown("<div style='height: 24px;'></div>", unsafe_allow_html=True)
 
+# =====================================================================
+# FUNGSI RENDER DASHBOARD KHUSUS KUESIONER 2: DASS-42
+# =====================================================================
+def render_dass42_dashboard():
+    """Menampilkan Dashboard Analisis & Rekapitulasi khusus Kuesioner DASS-42."""
+    df_d, src_d = load_dass42_data()
+
+    st.markdown("""
+    <div class="hero-banner" style="background: linear-gradient(135deg, #1e1b4b 0%, #312e81 50%, #0d9488 100%);">
+        <h1>🌿 Dashboard Analisis Kesehatan Mental (DASS-42)</h1>
+        <p>Pemetaan tingkat Depresi, Kecemasan, dan Stress berdasarkan penjumlahan skor 42 item (rentang 0–42 per subskala).</p>
+    </div>
+    """, unsafe_allow_html=True)
+
+    st.markdown(f"**Sumber Data DASS-42:** `{src_d}` | Total: **{len(df_d)} Responden**")
+
+    if df_d.empty:
+        st.info("Belum ada data responden DASS-42 yang masuk.")
+        return
+
+    # FILTER BAR DASS-42
+    with st.container(border=True):
+        col_df1, col_df2, col_df3, col_df4, col_df5 = st.columns([1.2, 1.2, 1, 1, 1])
+        with col_df1:
+            all_b_d = list(df_d["Bidang"].dropna().unique()) if "Bidang" in df_d.columns else BIDANG_OPTIONS
+            sel_b_d = st.multiselect("Filter Asal Bidang:", options=all_b_d, default=all_b_d, key="dass_f_bidang")
+        with col_df2:
+            all_j_d = list(df_d["Jabatan"].dropna().unique()) if "Jabatan" in df_d.columns else JABATAN_OPTIONS
+            sel_j_d = st.multiselect("Filter Posisi / Jabatan:", options=all_j_d, default=all_j_d, key="dass_f_jab")
+        with col_df3:
+            all_u_d = list(df_d["Rentang_Usia"].dropna().unique()) if "Rentang_Usia" in df_d.columns else []
+            sel_u_d = st.multiselect("Filter Rentang Usia:", options=all_u_d, default=all_u_d, key="dass_f_usia")
+        with col_df4:
+            all_m_d = list(df_d["Masa_Kerja"].dropna().unique()) if "Masa_Kerja" in df_d.columns else []
+            sel_m_d = st.multiselect("Filter Masa Kerja:", options=all_m_d, default=all_m_d, key="dass_f_mk")
+        with col_df5:
+            all_g_d = list(df_d["Jenis_Kelamin"].dropna().unique()) if "Jenis_Kelamin" in df_d.columns else []
+            sel_g_d = st.multiselect("Filter Jenis Kelamin:", options=all_g_d, default=all_g_d, key="dass_f_gender")
+
+    df_f = df_d.copy()
+    if sel_b_d and "Bidang" in df_f.columns:
+        df_f = df_f[df_f["Bidang"].isin(sel_b_d)]
+    if sel_j_d and "Jabatan" in df_f.columns:
+        df_f = df_f[df_f["Jabatan"].isin(sel_j_d)]
+    if sel_u_d and "Rentang_Usia" in df_f.columns:
+        df_f = df_f[df_f["Rentang_Usia"].isin(sel_u_d)]
+    if sel_m_d and "Masa_Kerja" in df_f.columns:
+        df_f = df_f[df_f["Masa_Kerja"].isin(sel_m_d)]
+    if sel_g_d and "Jenis_Kelamin" in df_f.columns:
+        df_f = df_f[df_f["Jenis_Kelamin"].isin(sel_g_d)]
+
+    if df_f.empty:
+        st.warning("⚠️ Tidak ada data DASS-42 yang sesuai dengan kombinasi filter yang dipilih.")
+        return
+
+    # METRIC CARDS UTAMA
+    avg_dep = round(pd.to_numeric(df_f["Skor_DASS42_Depresi"], errors="coerce").mean(), 1) if "Skor_DASS42_Depresi" in df_f.columns else 0.0
+    avg_anx = round(pd.to_numeric(df_f["Skor_DASS42_Kecemasan"], errors="coerce").mean(), 1) if "Skor_DASS42_Kecemasan" in df_f.columns else 0.0
+    avg_str = round(pd.to_numeric(df_f["Skor_DASS42_Stress"], errors="coerce").mean(), 1) if "Skor_DASS42_Stress" in df_f.columns else 0.0
+
+    sev_dep = get_dass42_severity("Depresi", avg_dep)
+    sev_anx = get_dass42_severity("Kecemasan", avg_anx)
+    sev_str = get_dass42_severity("Stress", avg_str)
+
+    c_m1, c_m2, c_m3, c_m4 = st.columns(4)
+    with c_m1:
+        st.markdown(f"""
+        <div class="metric-card">
+            <div class="metric-title">👥 Total Responden DASS-42</div>
+            <div class="metric-value">{len(df_f)}</div>
+            <div class="metric-subtitle">Responden terfilter</div>
+        </div>
+        """, unsafe_allow_html=True)
+    with c_m2:
+        st.markdown(f"""
+        <div class="metric-card" style="border-left: 4px solid #3b82f6;">
+            <div class="metric-title">🌧️ Rata-Rata Depresi</div>
+            <div class="metric-value">{avg_dep} <span style="font-size:15px;color:#64748b;">/42</span></div>
+            <div class="metric-subtitle">Kategori Rata-Rata: <b>{sev_dep}</b></div>
+        </div>
+        """, unsafe_allow_html=True)
+    with c_m3:
+        st.markdown(f"""
+        <div class="metric-card" style="border-left: 4px solid #f59e0b;">
+            <div class="metric-title">⚡ Rata-Rata Kecemasan</div>
+            <div class="metric-value">{avg_anx} <span style="font-size:15px;color:#64748b;">/42</span></div>
+            <div class="metric-subtitle">Kategori Rata-Rata: <b>{sev_anx}</b></div>
+        </div>
+        """, unsafe_allow_html=True)
+    with c_m4:
+        st.markdown(f"""
+        <div class="metric-card" style="border-left: 4px solid #ef4444;">
+            <div class="metric-title">🔥 Rata-Rata Stress</div>
+            <div class="metric-value">{avg_str} <span style="font-size:15px;color:#64748b;">/42</span></div>
+            <div class="metric-subtitle">Kategori Rata-Rata: <b>{sev_str}</b></div>
+        </div>
+        """, unsafe_allow_html=True)
+
+    st.markdown("<div style='height: 16px;'></div>", unsafe_allow_html=True)
+
+    # TABEL REFERENSI SKORING DASS-42
+    with st.expander("📋 Panduan & Tabel Tingkat Keparahan DASS-42 (Skor 0–42 per Subskala)", expanded=False):
+        ref_df = pd.DataFrame([
+            {"Tingkat": "Normal", "Depresi": "0 – 9", "Kecemasan": "0 – 7", "Stress": "0 – 14"},
+            {"Tingkat": "Ringan", "Depresi": "10 – 13", "Kecemasan": "8 – 9", "Stress": "15 – 18"},
+            {"Tingkat": "Sedang", "Depresi": "14 – 20", "Kecemasan": "10 – 14", "Stress": "19 – 25"},
+            {"Tingkat": "Parah", "Depresi": "21 – 27", "Kecemasan": "15 – 19", "Stress": "26 – 33"},
+            {"Tingkat": "Sangat parah", "Depresi": "≥ 28", "Kecemasan": "≥ 20", "Stress": "≥ 34"},
+        ])
+        st.dataframe(ref_df, use_container_width=True, hide_index=True)
+
+    # GRAFIK 1: DISTRIBUSI TINGKAT KEPARAHAN 3 SUBSKALA (DONUT)
+    sev_color_map = {
+        "Normal": "#10b981",
+        "Ringan": "#3b82f6",
+        "Sedang": "#f59e0b",
+        "Parah": "#ea580c",
+        "Sangat parah": "#dc2626"
+    }
+    with st.container(border=True):
+        st.markdown("#### 🎯 Distribusi Tingkat Keparahan per Subskala DASS-42")
+        st.caption("Proporsi responden pada setiap kategori keparahan (Normal, Ringan, Sedang, Parah, Sangat parah).")
+        col_p1, col_p2, col_p3 = st.columns(3)
+        for col_p, (sub_lbl, icon_sub) in zip([col_p1, col_p2, col_p3], [("Depresi", "🌧️"), ("Kecemasan", "⚡"), ("Stress", "🔥")]):
+            with col_p:
+                sev_col = f"Tingkat_{sub_lbl}"
+                if sev_col in df_f.columns:
+                    counts = pd.Categorical(df_f[sev_col], categories=DASS42_SEVERITY_ORDER, ordered=True).value_counts().reset_index()
+                    counts.columns = ["Tingkat", "Jumlah"]
+                    counts = counts[counts["Jumlah"] > 0]
+                    if not counts.empty:
+                        fig_p = px.pie(
+                            counts,
+                            names="Tingkat",
+                            values="Jumlah",
+                            hole=0.45,
+                            title=f"{icon_sub} {sub_lbl}",
+                            color="Tingkat",
+                            color_discrete_map=sev_color_map,
+                            category_orders={"Tingkat": DASS42_SEVERITY_ORDER}
+                        )
+                        fig_p.update_traces(
+                            textposition="inside",
+                            texttemplate="<b>%{label}</b><br>%{value} org (%{percent})"
+                        )
+                        fig_p.update_layout(
+                            height=320,
+                            margin=dict(l=10, r=10, t=40, b=10),
+                            showlegend=True,
+                            legend=dict(orientation="h", yanchor="top", y=-0.05, xanchor="center", x=0.5)
+                        )
+                        st.plotly_chart(fig_p, use_container_width=True)
+                    else:
+                        st.info(f"Belum ada data {sub_lbl}.")
+
+    st.markdown("<div style='height: 16px;'></div>", unsafe_allow_html=True)
+
+    # GRAFIK 2: PERBANDINGAN ANTAR BIDANG KERJA & GENDER
+    col_dg1, col_dg2 = st.columns([3, 2])
+    with col_dg1:
+        with st.container(border=True):
+            st.markdown("#### 🏢 Rata-Rata Skor DASS-42 per Bidang Kerja")
+            st.caption("Perbandingan skor rata-rata Depresi, Kecemasan, dan Stress (0–42) antar bidang kerja.")
+            if "Bidang" in df_f.columns:
+                b_rows = []
+                for b in df_f["Bidang"].dropna().unique():
+                    bdf = df_f[df_f["Bidang"] == b]
+                    for sub_k, col_k in DASS42_SUBSCALE_COLUMNS.items():
+                        val = round(pd.to_numeric(bdf[col_k], errors="coerce").mean(), 1) if col_k in bdf.columns else 0.0
+                        b_rows.append({"Bidang": b, "Subskala": sub_k, "Skor": val})
+                if b_rows:
+                    fig_bd = px.bar(
+                        pd.DataFrame(b_rows),
+                        x="Subskala",
+                        y="Skor",
+                        color="Bidang",
+                        barmode="group",
+                        color_discrete_map=BIDANG_COLOR_MAP,
+                        text="Skor"
+                    )
+                    fig_bd.update_traces(textposition="outside", texttemplate="<b>%{y:.1f}</b>")
+                    fig_bd.update_layout(
+                        yaxis=dict(range=[0, 46], title="Skor Rata-Rata (0–42)", gridcolor="#f1f5f9"),
+                        xaxis=dict(title=""),
+                        height=360,
+                        margin=dict(l=15, r=15, t=25, b=25),
+                        plot_bgcolor="white",
+                        paper_bgcolor="white"
+                    )
+                    st.plotly_chart(fig_bd, use_container_width=True)
+
+    with col_dg2:
+        with st.container(border=True):
+            st.markdown("#### 🚻 Perbandingan Berdasarkan Jenis Kelamin")
+            st.caption("Rata-rata skor Depresi, Kecemasan, dan Stress berdasarkan jenis kelamin.")
+            if "Jenis_Kelamin" in df_f.columns:
+                g_rows = []
+                for g in df_f["Jenis_Kelamin"].dropna().unique():
+                    gdf = df_f[df_f["Jenis_Kelamin"] == g]
+                    for sub_k, col_k in DASS42_SUBSCALE_COLUMNS.items():
+                        val = round(pd.to_numeric(gdf[col_k], errors="coerce").mean(), 1) if col_k in gdf.columns else 0.0
+                        g_rows.append({"Jenis Kelamin": g, "Subskala": sub_k, "Skor": val})
+                if g_rows:
+                    fig_gd = px.bar(
+                        pd.DataFrame(g_rows),
+                        x="Subskala",
+                        y="Skor",
+                        color="Jenis Kelamin",
+                        barmode="group",
+                        color_discrete_map={"Laki-laki": "#3b82f6", "Perempuan": "#ec4899"},
+                        text="Skor"
+                    )
+                    fig_gd.update_traces(textposition="outside", texttemplate="<b>%{y:.1f}</b>")
+                    fig_gd.update_layout(
+                        yaxis=dict(range=[0, 46], title="Skor Rata-Rata (0–42)", gridcolor="#f1f5f9"),
+                        xaxis=dict(title=""),
+                        height=360,
+                        margin=dict(l=15, r=15, t=25, b=25),
+                        plot_bgcolor="white",
+                        paper_bgcolor="white"
+                    )
+                    st.plotly_chart(fig_gd, use_container_width=True)
+
+    st.markdown("<div style='height: 16px;'></div>", unsafe_allow_html=True)
+
+    # TABEL REKAPITULASI & EXPORT DASS-42
+    with st.container(border=True):
+        st.markdown("#### 📑 Rekapitulasi Data Responden DASS-42")
+        dass_sum_cols = [
+            "ID_Responden", "Waktu_Pengisian", "Bidang", "Nama_Inisial", "Jenis_Kelamin",
+            "Rentang_Usia", "Masa_Kerja", "Jabatan",
+            "Skor_DASS42_Depresi", "Tingkat_Depresi",
+            "Skor_DASS42_Kecemasan", "Tingkat_Kecemasan",
+            "Skor_DASS42_Stress", "Tingkat_Stress",
+            "Total_Skor_DASS42"
+        ]
+        avail_d_cols = [c for c in dass_sum_cols if c in df_f.columns]
+        st.dataframe(df_f[avail_d_cols], use_container_width=True, height=320)
+
+        col_de1, col_de2 = st.columns(2)
+        with col_de1:
+            csv_d = df_f.to_csv(index=False).encode("utf-8")
+            st.download_button(
+                label="📥 Unduh Data DASS-42 (.CSV)",
+                data=csv_d,
+                file_name=f"Rekap_DASS42_{datetime.now().strftime('%Y%m%d_%H%M')}.csv",
+                mime="text/csv",
+                use_container_width=True,
+                key="btn_dl_dass_csv"
+            )
+        with col_de2:
+            try:
+                xlsx_d = convert_df_to_excel(df_f)
+                st.download_button(
+                    label="📥 Unduh Data DASS-42 (.Excel / .XLSX)",
+                    data=xlsx_d,
+                    file_name=f"Rekap_DASS42_{datetime.now().strftime('%Y%m%d_%H%M')}.xlsx",
+                    mime="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+                    use_container_width=True,
+                    key="btn_dl_dass_xlsx"
+                )
+            except Exception as e:
+                st.error(f"Gagal generate file Excel: {e}")
+
+
 # Total langkah: Step 0 (Biodata), Step 1-8 (8 Dimensi), Step 9 (Tinjau & Kirim), Step 10 (Selesai)
 total_steps = len(categories_list) + 2
 
 if menu == "📝 Form Survei":
-    
+    selected_q = st.session_state.get("selected_questionnaire")
+
     # Banner Header
-    st.markdown("""
-    <div class="hero-banner">
-        <h1>📋 Formulir Survei Psikologi Kerja</h1>
-        <p>Survei ini bertujuan untuk memetakan kondisi beban kerja, kepemimpinan, dan kesejahteraan psikologis karyawan di lingkungan kerja Direktorat Pengujian, Promosi, dan Pengendalian K3.</p>
-    </div>
-    """, unsafe_allow_html=True)
+    if selected_q == "dass42":
+        st.markdown("""
+        <div class="hero-banner" style="background: linear-gradient(135deg, #1e1b4b 0%, #312e81 50%, #0d9488 100%);">
+            <h1>🌿 Formulir Kuesioner DASS-42</h1>
+            <p>Depression Anxiety Stress Scales (DASS-42) untuk memetakan tingkat depresi, kecemasan, dan stres kerja pegawai.</p>
+        </div>
+        """, unsafe_allow_html=True)
+    else:
+        st.markdown("""
+        <div class="hero-banner">
+            <h1>📋 Formulir Survei Psikologi Kerja</h1>
+            <p>Survei ini bertujuan untuk memetakan kondisi beban kerja, kepemimpinan, dan kesejahteraan psikologis karyawan di lingkungan kerja Direktorat Pengujian, Promosi, dan Pengendalian K3.</p>
+        </div>
+        """, unsafe_allow_html=True)
 
     curr_step = st.session_state["step"]
 
     # -------------------------------------------------------------
+    # HALAMAN AWAL: PILIHAN 2 CARD KUESIONER (SEBELUM INFORMED CONSENT)
+    # -------------------------------------------------------------
+    if selected_q is None:
+        st.markdown("### 🗂️ Pilih Kuesioner yang Akan Diisi")
+        st.markdown("<p style='color:#64748b; font-size:14px; margin-top:-6px;'>Silakan pilih salah satu kuesioner di bawah ini untuk memulai pengisian.</p>", unsafe_allow_html=True)
+
+        col_card1, col_card2 = st.columns(2)
+
+        with col_card1:
+            with st.container(border=True):
+                st.markdown(f"""
+                <div style="min-height: 220px; padding: 6px 4px;">
+                    <span class="hook-tag hook-tag-blue">Kuesioner 1</span>
+                    <h3 style="margin: 6px 0 8px 0; color: #0f172a; font-size: 21px;">🧠 Survei Faktor Psikososial</h3>
+                    <p style="color: #475569; font-size: 13.5px; line-height: 1.6; margin-bottom: 12px;">
+                        Pemetaan menyeluruh faktor psikososial di lingkungan kerja yang mencakup <b>8 Dimensi Utama</b> dan <b>{len(SUBDIMENSION_COLUMNS)} Sub-Dimensi</b> (tuntutan pekerjaan, organisasi kerja, hubungan & kepemimpinan, antarmuka kerja, modal sosial, konflik, kesehatan, dan kepribadian).
+                    </p>
+                    <div style="font-size: 12px; color: #64748b;">
+                        • Skala Penilaian: <b>0 – 100</b><br>
+                        • Estimasi Waktu: <b>10 – 15 menit</b>
+                    </div>
+                </div>
+                """, unsafe_allow_html=True)
+                if st.button("Mulai Kuesioner Psikososial ➡️", type="primary", use_container_width=True, key="btn_pick_psikososial"):
+                    st.session_state["selected_questionnaire"] = "psikososial"
+                    st.session_state["consent_given"] = False
+                    st.session_state["step"] = 0
+                    st.rerun()
+
+        with col_card2:
+            with st.container(border=True):
+                st.markdown("""
+                <div style="min-height: 220px; padding: 6px 4px;">
+                    <span class="hook-tag hook-tag-purple">Kuesioner 2</span>
+                    <h3 style="margin: 6px 0 8px 0; color: #0f172a; font-size: 21px;">🌿 Kuesioner DASS - 42</h3>
+                    <p style="color: #475569; font-size: 13.5px; line-height: 1.6; margin-bottom: 12px;">
+                        <b>Depression Anxiety Stress Scales (DASS-42)</b> terdiri dari <b>42 butir pernyataan</b> untuk mengukur tiga subskala kesehatan emosional: <b>Depresi</b> (14 item), <b>Kecemasan</b> (14 item), dan <b>Stress</b> (14 item).
+                    </p>
+                    <div style="font-size: 12px; color: #64748b;">
+                        • Skala Penilaian: <b>0 – 3</b> (Skor 0–42 per subskala)<br>
+                        • Estimasi Waktu: <b>5 – 10 menit</b>
+                    </div>
+                </div>
+                """, unsafe_allow_html=True)
+                if st.button("Mulai Kuesioner DASS-42 ➡️", type="primary", use_container_width=True, key="btn_pick_dass42"):
+                    st.session_state["selected_questionnaire"] = "dass42"
+                    st.session_state["consent_given"] = False
+                    st.session_state["step"] = 0
+                    st.rerun()
+
+    # -------------------------------------------------------------
     # TAHAP 0: INFORMED CONSENT (LEMBAR PERSETUJUAN RESPONDEN)
     # -------------------------------------------------------------
-    if not st.session_state.get("consent_given", False):
-        st.markdown("### 📑 Lembar Persetujuan Responden (Informed Consent)")
+    elif not st.session_state.get("consent_given", False):
+        q_label = "Survei Faktor Psikososial" if selected_q == "psikososial" else "Kuesioner DASS-42"
+        st.markdown(f"### 📑 Lembar Persetujuan Responden (Informed Consent) — {q_label}")
         st.markdown("<p style='color:#64748b; font-size:14px; margin-top:-6px;'>Mohon membaca penjelasan dan ketentuan survei berikut sebelum memulai pengisian.</p>", unsafe_allow_html=True)
 
         with st.container(border=True):
@@ -1143,24 +1483,31 @@ if menu == "📝 Form Survei":
             )
 
         st.markdown("<div style='height: 12px;'></div>", unsafe_allow_html=True)
-        col_c1, col_c2 = st.columns([2, 1])
+        col_c0, col_c1, col_c2 = st.columns([1, 2, 1])
+        with col_c0:
+            if st.button("⬅️ Pilih Kuesioner", use_container_width=True):
+                st.session_state["selected_questionnaire"] = None
+                st.session_state["consent_given"] = False
+                st.session_state["step"] = 0
+                st.rerun()
         with col_c1:
             if st.button("Saya Setuju & Lanjutkan ke Data Diri ➡️", type="primary", use_container_width=True):
-                if consent_check:
+                if consent_check and consent_check2:
                     st.session_state["consent_given"] = True
                     st.session_state["step"] = 0
                     st.rerun()
                 else:
-                    st.warning("⚠️ Mohon centang kotak persetujuan di atas untuk dapat melanjutkan ke pengisian data diri.")
+                    st.warning("⚠️ Mohon centang kedua kotak persetujuan di atas untuk dapat melanjutkan ke pengisian data diri.")
         with col_c2:
             if st.button("Tidak Bersedia", use_container_width=True):
                 st.info("Anda memilih untuk tidak melanjutkan. Terima kasih banyak atas waktu dan perhatian Anda. Anda dapat menutup tab peramban ini.")
 
     # -------------------------------------------------------------
-    # STEP 0: PENGISIAN DATA DIRI & BIDANG
+    # STEP 0: PENGISIAN DATA DIRI & BIDANG (BERLAKU UNTUK KEDUA KUESIONER)
     # -------------------------------------------------------------
     elif curr_step == 0:
-        st.markdown("### 👤 Langkah 1 dari 10: Pengisian Data Diri & Asal Bidang")
+        step_total_lbl = "Langkah 1 dari 3" if selected_q == "dass42" else "Langkah 1 dari 10"
+        st.markdown(f"### 👤 {step_total_lbl}: Pengisian Data Diri & Asal Bidang")
         st.info("ℹ️ **Seluruh kolom isian bertanda bintang (*) wajib diisi**. Untuk identitas nama, Anda dapat menggunakan nama lengkap, inisial, atau nama samaran jika ingin menjaga kerahasiaan.")
 
         with st.container(border=True):
@@ -1321,7 +1668,223 @@ if menu == "📝 Form Survei":
                     st.rerun()
 
     # -------------------------------------------------------------
-    # STEP 1 s/d 8: PENGISIAN 8 KATEGORI SURVEI
+    # ALUR KUESIONER 2: DASS-42 (STEP 1: 42 BUTIR, STEP 2: TINJAU, STEP 3: SELESAI)
+    # -------------------------------------------------------------
+    elif selected_q == "dass42" and curr_step == 1:
+        st.progress(50, text="Langkah 2 dari 3: Pengisian 42 Butir Pernyataan DASS-42 (50% Selesai)")
+
+        with st.container(border=True):
+            st.markdown("#### 📌 Petunjuk Pengisian DASS-42:")
+            st.markdown("""
+            Bacalah setiap pernyataan di bawah ini dan pilih angka yang paling menggambarkan kondisi yang Anda alami:
+            * **0** : Tidak ada atau tidak pernah
+            * **1** : Sesuai dengan yang dialami sampai tingkat tertentu, atau kadang-kadang
+            * **2** : Sering
+            * **3** : Sangat sesuai dengan yang dialami, atau hampir setiap saat
+            """)
+
+        answered_dass_cnt = sum(
+            1 for q in DASS42_QUESTIONS
+            if st.session_state["answers_dass42"].get(q["id"]) is not None and str(st.session_state["answers_dass42"].get(q["id"])).strip() != ""
+        )
+        st.markdown(f"### 🌿 Pernyataan DASS-42 ({answered_dass_cnt} dari {len(DASS42_QUESTIONS)} telah dijawab)")
+        st.divider()
+
+        for q in DASS42_QUESTIONS:
+            qid = q["id"]
+            q_no = q["no"]
+            q_text = q["text"]
+
+            val_in_state = st.session_state.get(f"q_dass_{qid}")
+            if val_in_state is not None:
+                saved_val = val_in_state
+                st.session_state["answers_dass42"][qid] = val_in_state
+            else:
+                saved_val = st.session_state["answers_dass42"].get(qid, None)
+
+            is_answered = bool(saved_val is not None and str(saved_val).strip() != "")
+            card_class = "question-card answered" if is_answered else "question-card"
+            status_badge = (
+                '<span class="status-badge-answered">✓ Sudah Dijawab</span>'
+                if is_answered
+                else '<span class="status-badge-unanswered">⏳ Belum Dijawab</span>'
+            )
+
+            with st.container():
+                st.markdown(f"""
+                <div class="{card_class}">
+                    <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px;">
+                        <div>
+                            <span class="question-id-badge">No. {q_no}</span>
+                        </div>
+                        {status_badge}
+                    </div>
+                    <div class="question-text">{q_no}. {q_text} <span style="color:#ef4444;">*</span></div>
+                </div>
+                """, unsafe_allow_html=True)
+
+                cur_idx = DASS42_OPTIONS.index(saved_val) if saved_val in DASS42_OPTIONS else None
+                sel_ans = st.radio(
+                    "Pilihan Jawaban: *",
+                    options=DASS42_OPTIONS,
+                    index=cur_idx,
+                    key=f"q_dass_{qid}",
+                    horizontal=True
+                )
+                if sel_ans is not None:
+                    st.session_state["answers_dass42"][qid] = sel_ans
+                else:
+                    st.session_state["answers_dass42"].pop(qid, None)
+
+            st.markdown("<div style='height: 6px;'></div>", unsafe_allow_html=True)
+
+        st.divider()
+        col_dp, col_dn = st.columns([1, 1])
+        with col_dp:
+            if st.button("⬅️ Kembali ke Data Diri", use_container_width=True, key="btn_dass_back_bio"):
+                st.session_state["step"] = 0
+                st.rerun()
+        with col_dn:
+            if st.button("Tinjau & Kirim ➡️", type="primary", use_container_width=True, key="btn_dass_to_review"):
+                missing_d = [
+                    q["no"] for q in DASS42_QUESTIONS
+                    if q["id"] not in st.session_state["answers_dass42"]
+                    or st.session_state["answers_dass42"][q["id"]] is None
+                    or str(st.session_state["answers_dass42"][q["id"]]).strip() == ""
+                ]
+                if missing_d:
+                    miss_str = ", ".join(f"No. {n}" for n in missing_d[:6])
+                    if len(missing_d) > 6:
+                        miss_str += f" dan {len(missing_d) - 6} butir lainnya"
+                    st.warning(f"⚠️ Masih ada **{len(missing_d)} butir pertanyaan** DASS-42 yang belum dijawab ({miss_str}). Seluruh 42 pertanyaan wajib diisi.")
+                else:
+                    st.session_state["step"] = 2
+                    st.rerun()
+
+    elif selected_q == "dass42" and curr_step == 2:
+        st.markdown("### 📋 Langkah 3 dari 3: Tinjau dan Kirim Jawaban DASS-42")
+        st.info("Seluruh 42 pernyataan DASS-42 telah diisi. Silakan periksa ringkasan biodata sebelum mengirim.")
+
+        col1, col2 = st.columns([1, 1])
+        with col1:
+            with st.container(border=True):
+                st.markdown("#### 👤 Ringkasan Biodata")
+                st.write(f"**Asal Bidang:** `{st.session_state['biodata']['bidang']}`")
+                st.write(f"**Nama / Inisial:** {st.session_state['biodata']['nama']}")
+                st.write(f"**Jenis Kelamin:** {st.session_state['biodata']['gender']}")
+                st.write(f"**Rentang Usia:** {st.session_state['biodata']['usia']}")
+                st.write(f"**Masa Kerja:** {st.session_state['biodata']['masa_kerja']}")
+                st.write(f"**Posisi / Jabatan:** {st.session_state['biodata']['jabatan']}")
+                st.write(f"**Riwayat Penyakit:** {st.session_state['biodata']['riwayat_penyakit']}" + (f" ({st.session_state['biodata']['nama_penyakit']})" if st.session_state['biodata']['riwayat_penyakit'] == 'Ya' else ""))
+                st.write(f"**BB / TB:** {st.session_state['biodata']['berat_badan']} kg / {st.session_state['biodata']['tinggi_badan']} cm")
+                st.write(f"**Status Pernikahan:** {st.session_state['biodata']['status_perkawinan']}")
+
+        with col2:
+            with st.container(border=True):
+                st.markdown("#### 📊 Kelengkapan Pengisian DASS-42")
+                answered_d = len(st.session_state["answers_dass42"])
+                st.metric("Butir Pertanyaan DASS-42", f"{answered_d} / {len(DASS42_QUESTIONS)}", "100% Lengkap")
+                st.caption("Jawaban Anda siap diproses dan disimpan secara aman ke database.")
+
+        st.markdown("<div style='height: 16px;'></div>", unsafe_allow_html=True)
+        col_db, col_ds = st.columns([1, 2])
+        with col_db:
+            if st.button("⬅️ Kembali Periksa Jawaban DASS-42", use_container_width=True, key="btn_dass_back_q"):
+                st.session_state["step"] = 1
+                st.rerun()
+        with col_ds:
+            if st.button("🚀 Kirim Jawaban DASS-42 Sekarang", type="primary", use_container_width=True, key="btn_dass_submit"):
+                missing_d = [
+                    q["id"] for q in DASS42_QUESTIONS
+                    if q["id"] not in st.session_state["answers_dass42"]
+                    or st.session_state["answers_dass42"][q["id"]] is None
+                    or str(st.session_state["answers_dass42"][q["id"]]).strip() == ""
+                ]
+                if missing_d:
+                    st.error("⚠️ Terdapat butir DASS-42 yang belum terisi lengkap. Mohon periksa kembali.")
+                else:
+                    with st.spinner("Menyimpan jawaban DASS-42 ke database..."):
+                        res = save_dass42_response(st.session_state["biodata"], st.session_state["answers_dass42"])
+                        st.session_state["submission_result"] = res
+                        st.session_state["step"] = 3
+                        st.rerun()
+
+    elif selected_q == "dass42" and curr_step == 3:
+        res = st.session_state["submission_result"]
+        st.balloons()
+
+        st.markdown("""
+        <div style="background: linear-gradient(135deg, #10b981 0%, #059669 100%); padding: 36px 28px; border-radius: 16px; color: white; text-align: center; margin-bottom: 24px; box-shadow: 0 4px 18px rgba(16, 185, 129, 0.22);">
+            <div style="font-size: 56px; margin-bottom: 10px;">🎉</div>
+            <h2 style="color: white; margin: 0 0 10px 0; font-size: 26px; font-weight: 700;">Terima Kasih Atas Partisipasi Anda!</h2>
+            <p style="color: #ecfdf5; font-size: 15.5px; margin: 0 auto; max-width: 680px; line-height: 1.6;">
+                Jawaban kuesioner <b>DASS-42 (Depression Anxiety Stress Scales)</b> Anda telah berhasil dikirim dan tersimpan dengan aman ke dalam sistem database.
+            </p>
+        </div>
+        """, unsafe_allow_html=True)
+
+        id_resp = res.get("id_responden", "-") if res else "-"
+        waktu_sekarang = datetime.now().strftime("%d %B %Y, %H:%M WIB")
+        bidang_user = st.session_state.get("biodata", {}).get("bidang", "-")
+        storage_info = "Tersinkronisasi ke Google Spreadsheet & Database Lokal" if (res and res.get("gsheet_saved")) else "Tersimpan di Database Lokal Sistem"
+
+        col_r1, col_r2, col_r3 = st.columns(3)
+        with col_r1:
+            st.markdown(f"""
+            <div class="metric-card" style="border-left: 4px solid #10b981;">
+                <div class="metric-title">🏷️ ID Responden</div>
+                <div class="metric-value" style="font-size: 22px;">{id_resp}</div>
+                <div class="metric-subtitle">Nomor bukti pengisian DASS-42</div>
+            </div>
+            """, unsafe_allow_html=True)
+        with col_r2:
+            st.markdown(f"""
+            <div class="metric-card" style="border-left: 4px solid #3b82f6;">
+                <div class="metric-title">🏢 Asal Bidang Kerja</div>
+                <div class="metric-value" style="font-size: 18px; word-break: break-word;">{bidang_user}</div>
+                <div class="metric-subtitle">Unit / Bidang Responden</div>
+            </div>
+            """, unsafe_allow_html=True)
+        with col_r3:
+            st.markdown(f"""
+            <div class="metric-card" style="border-left: 4px solid #f59e0b;">
+                <div class="metric-title">🕒 Waktu Pengiriman</div>
+                <div class="metric-value" style="font-size: 17px;">{waktu_sekarang}</div>
+                <div class="metric-subtitle">Status: Berhasil Terkirim</div>
+            </div>
+            """, unsafe_allow_html=True)
+
+        st.markdown("<div style='height: 16px;'></div>", unsafe_allow_html=True)
+        with st.container(border=True):
+            st.markdown("#### ℹ️ Catatan & Informasi untuk Responden")
+            st.markdown("""
+            Terima kasih atas partisipasi Bapak/Ibu dalam kegiatan Survei Pemetaan Faktor Psikososial dan Kesehatan Mental Pegawai di lingkungan Direktorat Pengujian, Promosi, dan Pengendalian Keselamatan dan Kesehatan Kerja, Kementerian Ketenagakerjaan.
+
+            Seluruh data dan jawaban yang Bapak/Ibu berikan dijaga kerahasiaannya, bersifat anonim, dan tidak digunakan untuk penilaian kinerja individu. Hasil survei ini akan diolah serta dianalisis secara agregat (kelompok) dan hanya dimanfaatkan untuk kepentingan evaluasi lingkungan kerja serta pengembangan organisasi.
+            """)
+            st.caption(f"Status Sistem: {storage_info}")
+
+        st.markdown("<div style='height: 20px;'></div>", unsafe_allow_html=True)
+        col_act1, col_act2 = st.columns([1, 1])
+        with col_act1:
+            if st.button("📝 Kembali ke Pilihan Kuesioner / Responden Baru", use_container_width=True, type="primary", key="btn_dass_new"):
+                st.session_state["selected_questionnaire"] = None
+                st.session_state["consent_given"] = False
+                st.session_state["step"] = 0
+                st.session_state["answers_dass42"] = {}
+                st.session_state["submission_result"] = None
+                st.rerun()
+        with col_act2:
+            if st.session_state.get("is_admin", False):
+                if st.button("📊 Buka Dashboard Analisis (Mode Admin)", use_container_width=True, key="btn_dass_to_dash"):
+                    st.session_state["active_menu"] = "📊 Dashboard Hasil Survei"
+                    st.session_state["selected_dashboard_type"] = "🌿 Dashboard Kuesioner 2: DASS-42"
+                    st.rerun()
+            else:
+                st.caption("🔒 *Hasil rekapitulasi data agregat dan analisis statistik hanya dapat diakses oleh Administrator.*")
+
+    # -------------------------------------------------------------
+    # STEP 1 s/d 8: PENGISIAN 8 KATEGORI SURVEI (KUESIONER 1: PSIKOSOSIAL)
     # -------------------------------------------------------------
     elif 1 <= curr_step <= len(categories_list):
         category_index = curr_step - 1
@@ -1613,7 +2176,8 @@ if menu == "📝 Form Survei":
         # Tombol Aksi
         col_act1, col_act2 = st.columns([1, 1])
         with col_act1:
-            if st.button("📝 Isi Survei untuk Responden Baru", use_container_width=True, type="primary"):
+            if st.button("📝 Kembali ke Pilihan Kuesioner / Responden Baru", use_container_width=True, type="primary"):
+                st.session_state["selected_questionnaire"] = None
                 st.session_state["consent_given"] = False
                 st.session_state["step"] = 0
                 st.session_state["answers"] = {}
@@ -1649,7 +2213,25 @@ elif menu == "📊 Dashboard Hasil Survei":
                     st.error("❌ Kode akses yang Anda masukkan salah.")
         st.stop()
     
-    # Load dataset
+    # Pemilih Dashboard (Kuesioner 1: Psikososial vs Kuesioner 2: DASS-42)
+    dash_type_opts = ["🧠 Dashboard Kuesioner 1: Psikososial", "🌿 Dashboard Kuesioner 2: DASS-42"]
+    cur_dash_type = st.session_state.get("selected_dashboard_type", dash_type_opts[0])
+    cur_dash_idx = dash_type_opts.index(cur_dash_type) if cur_dash_type in dash_type_opts else 0
+    selected_dash_type = st.radio(
+        "Pilih Dashboard Kuesioner:",
+        options=dash_type_opts,
+        index=cur_dash_idx,
+        horizontal=True,
+        key="dashboard_questionnaire_selector"
+    )
+    st.session_state["selected_dashboard_type"] = selected_dash_type
+    st.markdown("<div style='height: 6px;'></div>", unsafe_allow_html=True)
+
+    if selected_dash_type == "🌿 Dashboard Kuesioner 2: DASS-42":
+        render_dass42_dashboard()
+        st.stop()
+
+    # Load dataset (Kuesioner 1: Psikososial)
     df, source_info = load_data()
 
     # Header Dashboard

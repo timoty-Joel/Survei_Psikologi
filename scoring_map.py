@@ -878,3 +878,210 @@ def get_subdimension_display_name(sub_key):
     if en_txt and id_txt and en_txt.lower() != id_txt.lower():
         return f"{en_txt} / {id_txt}"
     return en_txt or id_txt or sub_key
+
+
+# =====================================================================
+# KONFIGURASI KUESIONER 2: DEPRESSION ANXIETY STRESS SCALES (DASS-42)
+# =====================================================================
+DASS42_OPTIONS = [
+    "0 - Tidak ada atau tidak pernah",
+    "1 - Sesuai dengan yang dialami sampai tingkat tertentu, atau kadang-kadang",
+    "2 - Sering",
+    "3 - Sangat sesuai dengan yang dialami, atau hampir setiap saat"
+]
+
+DASS42_SCORING_MAP = {
+    "0 - Tidak ada atau tidak pernah": 0,
+    "1 - Sesuai dengan yang dialami sampai tingkat tertentu, atau kadang-kadang": 1,
+    "2 - Sering": 2,
+    "3 - Sangat sesuai dengan yang dialami, atau hampir setiap saat": 3,
+    "0": 0,
+    "1": 1,
+    "2": 2,
+    "3": 3,
+}
+
+# Pemetaan nomor item (1-42) ke masing-masing subskala (masing-masing 14 item)
+DASS42_SUBSCALE_ITEMS = {
+    "Depresi": [3, 5, 10, 13, 16, 17, 21, 24, 26, 31, 34, 37, 38, 42],
+    "Kecemasan": [2, 4, 7, 9, 15, 19, 20, 23, 25, 28, 30, 36, 40, 41],
+    "Stress": [1, 6, 8, 11, 12, 14, 18, 22, 27, 29, 32, 33, 35, 39],
+}
+
+DASS42_SUBSCALE_COLUMNS = {
+    "Depresi": "Skor_DASS42_Depresi",
+    "Kecemasan": "Skor_DASS42_Kecemasan",
+    "Stress": "Skor_DASS42_Stress",
+}
+
+DASS42_SEVERITY_ORDER = ["Normal", "Ringan", "Sedang", "Parah", "Sangat parah"]
+
+DASS42_QUESTIONS = [
+    {"id": "DASS_1", "no": 1, "subscale": "Stress", "text": "Menjadi marah karena hal-hal kecil/sepele"},
+    {"id": "DASS_2", "no": 2, "subscale": "Kecemasan", "text": "Mulut terasa kering"},
+    {"id": "DASS_3", "no": 3, "subscale": "Depresi", "text": "Tidak dapat melihat hal yang positif dari suatu kejadian"},
+    {"id": "DASS_4", "no": 4, "subscale": "Kecemasan", "text": "Merasakan gangguan dalam bernapas (napas cepat, sulit bernapas)"},
+    {"id": "DASS_5", "no": 5, "subscale": "Depresi", "text": "Merasa sepertinya tidak kuat lagi untuk melakukan suatu kegiatan"},
+    {"id": "DASS_6", "no": 6, "subscale": "Stress", "text": "Cenderung bereaksi berlebihan pada situasi"},
+    {"id": "DASS_7", "no": 7, "subscale": "Kecemasan", "text": "Kelemahan pada anggota tubuh"},
+    {"id": "DASS_8", "no": 8, "subscale": "Stress", "text": "Kesulitan untuk relaksasi/bersantai"},
+    {"id": "DASS_9", "no": 9, "subscale": "Kecemasan", "text": "Cemas yang berlebihan dalam suatu situasi namun bisa lega jika hal/situasi itu berakhir"},
+    {"id": "DASS_10", "no": 10, "subscale": "Depresi", "text": "Pesimis"},
+    {"id": "DASS_11", "no": 11, "subscale": "Stress", "text": "Mudah merasa kesal"},
+    {"id": "DASS_12", "no": 12, "subscale": "Stress", "text": "Merasa banyak menghabiskan energi karena cemas"},
+    {"id": "DASS_13", "no": 13, "subscale": "Depresi", "text": "Merasa sedih dan depresi"},
+    {"id": "DASS_14", "no": 14, "subscale": "Stress", "text": "Tidak sabaran"},
+    {"id": "DASS_15", "no": 15, "subscale": "Kecemasan", "text": "Kelelahan"},
+    {"id": "DASS_16", "no": 16, "subscale": "Depresi", "text": "Kehilangan minat pada banyak hal (misal: makan, ambulasi, sosialisasi)"},
+    {"id": "DASS_17", "no": 17, "subscale": "Depresi", "text": "Merasa diri tidak layak"},
+    {"id": "DASS_18", "no": 18, "subscale": "Stress", "text": "Mudah tersinggung"},
+    {"id": "DASS_19", "no": 19, "subscale": "Kecemasan", "text": "Berkeringat (misal: tangan berkeringat) tanpa stimulasi oleh cuaca maupun latihan fisik"},
+    {"id": "DASS_20", "no": 20, "subscale": "Kecemasan", "text": "Ketakutan tanpa alasan yang jelas"},
+    {"id": "DASS_21", "no": 21, "subscale": "Depresi", "text": "Merasa hidup tidak berharga"},
+    {"id": "DASS_22", "no": 22, "subscale": "Stress", "text": "Sulit untuk beristirahat"},
+    {"id": "DASS_23", "no": 23, "subscale": "Kecemasan", "text": "Kesulitan dalam menelan"},
+    {"id": "DASS_24", "no": 24, "subscale": "Depresi", "text": "Tidak dapat menikmati hal-hal yang saya lakukan"},
+    {"id": "DASS_25", "no": 25, "subscale": "Kecemasan", "text": "Perubahan kegiatan jantung dan denyut nadi tanpa stimulasi oleh latihan fisik"},
+    {"id": "DASS_26", "no": 26, "subscale": "Depresi", "text": "Merasa hilang harapan dan putus asa"},
+    {"id": "DASS_27", "no": 27, "subscale": "Stress", "text": "Mudah marah"},
+    {"id": "DASS_28", "no": 28, "subscale": "Kecemasan", "text": "Mudah panik"},
+    {"id": "DASS_29", "no": 29, "subscale": "Stress", "text": "Kesulitan untuk tenang setelah sesuatu yang mengganggu"},
+    {"id": "DASS_30", "no": 30, "subscale": "Kecemasan", "text": "Takut diri terhambat oleh tugas-tugas yang tidak biasa dilakukan"},
+    {"id": "DASS_31", "no": 31, "subscale": "Depresi", "text": "Sulit untuk antusias pada banyak hal"},
+    {"id": "DASS_32", "no": 32, "subscale": "Stress", "text": "Sulit mentoleransi gangguan-gangguan terhadap hal yang sedang dilakukan"},
+    {"id": "DASS_33", "no": 33, "subscale": "Stress", "text": "Berada pada keadaan tegang"},
+    {"id": "DASS_34", "no": 34, "subscale": "Depresi", "text": "Merasa tidak berharga"},
+    {"id": "DASS_35", "no": 35, "subscale": "Stress", "text": "Tidak dapat memaklumi hal apapun yang menghalangi Anda untuk menyelesaikan hal yang sedang Anda lakukan"},
+    {"id": "DASS_36", "no": 36, "subscale": "Kecemasan", "text": "Ketakutan"},
+    {"id": "DASS_37", "no": 37, "subscale": "Depresi", "text": "Tidak ada harapan untuk masa depan"},
+    {"id": "DASS_38", "no": 38, "subscale": "Depresi", "text": "Merasa hidup tidak berarti"},
+    {"id": "DASS_39", "no": 39, "subscale": "Stress", "text": "Mudah gelisah"},
+    {"id": "DASS_40", "no": 40, "subscale": "Kecemasan", "text": "Khawatir dengan situasi saat diri Anda mungkin menjadi panik dan mempermalukan diri sendiri"},
+    {"id": "DASS_41", "no": 41, "subscale": "Kecemasan", "text": "Gemetar"},
+    {"id": "DASS_42", "no": 42, "subscale": "Depresi", "text": "Sulit untuk meningkatkan inisiatif dalam melakukan sesuatu"},
+]
+
+def calculate_dass42_item_score(answer):
+    """Menghitung skor numerik (0-3) untuk satu butir pertanyaan DASS-42."""
+    if answer is None:
+        return None
+    ans_str = str(answer).strip()
+    if ans_str in DASS42_SCORING_MAP:
+        return DASS42_SCORING_MAP[ans_str]
+    if len(ans_str) > 0 and ans_str[0] in ("0", "1", "2", "3"):
+        return int(ans_str[0])
+    try:
+        val = int(float(ans_str))
+        if 0 <= val <= 3:
+            return val
+    except (ValueError, TypeError):
+        pass
+    return None
+
+def get_dass42_severity(subscale, score):
+    """
+    Menentukan tingkat keparahan DASS-42 berdasarkan jumlah skor subskala (0-42):
+    - Depresi   : 0-9 Normal, 10-13 Ringan, 14-20 Sedang, 21-27 Parah, >=28 Sangat parah
+    - Kecemasan : 0-7 Normal, 8-9 Ringan, 10-14 Sedang, 15-19 Parah, >=20 Sangat parah
+    - Stress    : 0-14 Normal, 15-18 Ringan, 19-25 Sedang, 26-33 Parah, >=34 Sangat parah
+    """
+    if score is None:
+        return "Normal"
+    val = float(score)
+    sub = str(subscale).strip().lower()
+
+    if "depresi" in sub or "depression" in sub:
+        if val <= 9:
+            return "Normal"
+        elif val <= 13:
+            return "Ringan"
+        elif val <= 20:
+            return "Sedang"
+        elif val <= 27:
+            return "Parah"
+        else:
+            return "Sangat parah"
+    elif "cemas" in sub or "anxiety" in sub:
+        if val <= 7:
+            return "Normal"
+        elif val <= 9:
+            return "Ringan"
+        elif val <= 14:
+            return "Sedang"
+        elif val <= 19:
+            return "Parah"
+        else:
+            return "Sangat parah"
+    elif "stress" in sub or "stres" in sub:
+        if val <= 14:
+            return "Normal"
+        elif val <= 18:
+            return "Ringan"
+        elif val <= 25:
+            return "Sedang"
+        elif val <= 33:
+            return "Parah"
+        else:
+            return "Sangat parah"
+    return "Normal"
+
+def calculate_dass42_scores(answers):
+    """
+    Menghitung skor total masing-masing subskala DASS-42 (penjumlahan langsung 14 item, rentang 0-42),
+    total keseluruhan (0-126), dan kategori keparahan masing-masing subskala.
+    """
+    subscale_scores = {}
+    severity_levels = {}
+    total_score = 0
+
+    for sub_name, item_nos in DASS42_SUBSCALE_ITEMS.items():
+        sub_sum = 0
+        for no in item_nos:
+            qid = f"DASS_{no}"
+            ans = answers.get(qid) if answers else None
+            sc = calculate_dass42_item_score(ans)
+            if sc is not None:
+                sub_sum += sc
+        subscale_scores[sub_name] = sub_sum
+        severity_levels[sub_name] = get_dass42_severity(sub_name, sub_sum)
+        total_score += sub_sum
+
+    return subscale_scores, total_score, severity_levels
+
+def compute_dass42_for_df(df):
+    """Memastikan kolom skor dan tingkat keparahan DASS-42 terhitung dan valid pada DataFrame."""
+    if df is None or df.empty:
+        return df
+
+    q_ids = [q["id"] for q in DASS42_QUESTIONS]
+    has_q_cols = any(qid in df.columns for qid in q_ids)
+
+    if has_q_cols:
+        dep_list, anx_list, str_list, tot_list = [], [], [], []
+        dep_sev, anx_sev, str_sev = [], [], []
+        for _, row in df.iterrows():
+            ans_dict = {qid: row[qid] for qid in q_ids if qid in df.columns and pd.notna(row[qid])}
+            scores, tot, sevs = calculate_dass42_scores(ans_dict)
+            dep_list.append(scores["Depresi"])
+            anx_list.append(scores["Kecemasan"])
+            str_list.append(scores["Stress"])
+            tot_list.append(tot)
+            dep_sev.append(sevs["Depresi"])
+            anx_sev.append(sevs["Kecemasan"])
+            str_sev.append(sevs["Stress"])
+        df["Skor_DASS42_Depresi"] = dep_list
+        df["Skor_DASS42_Kecemasan"] = anx_list
+        df["Skor_DASS42_Stress"] = str_list
+        df["Total_Skor_DASS42"] = tot_list
+        df["Tingkat_Depresi"] = dep_sev
+        df["Tingkat_Kecemasan"] = anx_sev
+        df["Tingkat_Stress"] = str_sev
+    else:
+        for sub_name, col_name in DASS42_SUBSCALE_COLUMNS.items():
+            if col_name in df.columns:
+                df[col_name] = pd.to_numeric(df[col_name], errors="coerce").fillna(0)
+                df[f"Tingkat_{sub_name}"] = df[col_name].apply(lambda s: get_dass42_severity(sub_name, s))
+        if "Total_Skor_DASS42" in df.columns:
+            df["Total_Skor_DASS42"] = pd.to_numeric(df["Total_Skor_DASS42"], errors="coerce").fillna(0)
+
+    return df
