@@ -1695,7 +1695,7 @@ if menu == "📝 Form Survei":
                     <span class="hook-tag hook-tag-blue">Kuesioner 1</span>
                     <h3 style="margin: 6px 0 8px 0; color: #0f172a; font-size: 21px;">🧠 Survei Faktor Psikososial</h3>
                     <p style="color: #475569; font-size: 13.5px; line-height: 1.6; margin-bottom: 12px;">
-                        Pemetaan menyeluruh faktor psikososial di lingkungan kerja yang mencakup <b>8 Dimensi Utama</b> dan <b>{len(SUBDIMENSION_COLUMNS)} Sub-Dimensi</b> (tuntutan pekerjaan, organisasi kerja, hubungan & kepemimpinan, antarmuka kerja, modal sosial, konflik, kesehatan, dan kepribadian).
+                        Survei ini bertujuann untuk memperoleh gambaran mengenai kondisi psikososial di lingkugan kerja, meliputi tuntutan pekerjaan, organisasi kerja, hubungan interpersonal, kepemimpinan dukungan sosial serta kondisi individu dalam pekerjaan.
                     </p>
                     <div style="font-size: 12px; color: #64748b;">
                         • Skala Penilaian: <b>0 – 100</b><br>
@@ -1716,7 +1716,7 @@ if menu == "📝 Form Survei":
                     <span class="hook-tag hook-tag-purple">Kuesioner 2</span>
                     <h3 style="margin: 6px 0 8px 0; color: #0f172a; font-size: 21px;">🌿 Kuesioner DASS - 42</h3>
                     <p style="color: #475569; font-size: 13.5px; line-height: 1.6; margin-bottom: 12px;">
-                        <b>Depression Anxiety Stress Scales (DASS-42)</b> terdiri dari <b>42 butir pernyataan</b> untuk mengukur tiga subskala kesehatan emosional: <b>Depresi</b> (14 item), <b>Kecemasan</b> (14 item), dan <b>Stress</b> (14 item).
+                        Kuesioner ini bertujuan untuk memperoleh gambaran mengenai kondisi kesehatan mental melalui pengenalan gejala emosional yang berkaitan dengan suasana perasaan, kecemasan, dan ketegangan. Hasil dari pengisian digunakan sebagai bagian dari proses screening, bukan untukmenetapkan diagnosis.
                     </p>
                     <div style="font-size: 12px; color: #64748b;">
                         • Skala Penilaian: <b>0 – 3</b> (Skor 0–42 per subskala)<br>
