@@ -1609,9 +1609,14 @@ if menu == "📝 Form Survei":
 
                     *Yth. Bapak/Ibu Pegawai,*
 
-                    Kegiatan ini merupakan bagian dari upaya peningkatan dan deteksi dini kesehatan psikologis dan mental di lingkungan unit kerja. Hasil screening akan digunakan secara agregat untuk melihat kondisi umum pegawai, bukan untuk menilai kinerja individu. 
-                    
-                    Data yang Anda berikan bersifat rahasia dan anonim. Tidak ada jawaban yang akan dikaitkan dengan identitas pribadi. Partisipasi Anda bersifat sukarela dan Anda dapat menghentikan pengisian kapan saja tanpa konsekuensi apa pun.
+                    Kegiatan ini bertujuan untuk memperoleh gambaran mengenai kondisi faktor psikososial di lingkungan kerja Direktorat Pengujian, Promosi, dan Pengendalian Keselamatan dan Kesehatan Kerja. Hasil pengukuran akan digunakan sebagai bahan evaluasi dan pemetaan untuk mendukung terciptanya lingkungan kerja yang lebih sehat dan suportif.
+
+                    Seluruh jawaban dan informasi yang diberikan akan dijaga kerahasiaannya serta hanya digunakan untuk kepentingan kegiatan ini. Hasil akan disajikan secara agregat (kelompok), bukan untuk mengidentifikasi atau menilai kondisi individu, kinerja, maupun status kepegawaian.
+
+                    Partisipasi Bapak/Ibu bersifat sukarela. Bapak/Ibu berhak untuk tidak melanjutkan atau menghentikan pengisian kapan saja tanpa konsekuensi apa pun.
+
+                    Dengan melanjutkan pengisian kuesioner, Bapak/Ibu menyatakan telah membaca, memahami, dan menyetujui ketentuan partisipasi dalam kegiatan ini.
+
                 """)
 
                 st.divider()
@@ -1629,17 +1634,14 @@ if menu == "📝 Form Survei":
             else:
                 st.markdown("""
                     ### Lembar Persetujuan Responden (Informed Consent)
-                    *Kuesioner Pengukuran Faktor Psikososial*
+                    *Kuesioner Pengukuran Faktor Kesehatan Mental*
 
                     *Yth. Bapak/Ibu Pegawai,*
 
-                    Kegiatan ini bertujuan untuk memperoleh gambaran mengenai kondisi faktor psikososial di lingkungan kerja Direktorat Pengujian, Promosi, dan Pengendalian Keselamatan dan Kesehatan Kerja. Hasil pengukuran akan digunakan sebagai bahan evaluasi dan pemetaan untuk mendukung terciptanya lingkungan kerja yang lebih sehat dan suportif.
+                    Kegiatan ini merupakan bagian dari upaya peningkatan dan deteksi dini kesehatan psikologis dan mental di lingkungan unit kerja. Hasil screening akan digunakan secara agregat untuk melihat kondisi umum pegawai, bukan untuk menilai kinerja individu. 
+                    
+                    Data yang Anda berikan bersifat rahasia dan anonim. Tidak ada jawaban yang akan dikaitkan dengan identitas pribadi. Partisipasi Anda bersifat sukarela dan Anda dapat menghentikan pengisian kapan saja tanpa konsekuensi apa pun.
 
-                    Seluruh jawaban dan informasi yang diberikan akan dijaga kerahasiaannya serta hanya digunakan untuk kepentingan kegiatan ini. Hasil akan disajikan secara agregat (kelompok), bukan untuk mengidentifikasi atau menilai kondisi individu, kinerja, maupun status kepegawaian.
-
-                    Partisipasi Bapak/Ibu bersifat sukarela. Bapak/Ibu berhak untuk tidak melanjutkan atau menghentikan pengisian kapan saja tanpa konsekuensi apa pun.
-
-                    Dengan melanjutkan pengisian kuesioner, Bapak/Ibu menyatakan telah membaca, memahami, dan menyetujui ketentuan partisipasi dalam kegiatan ini.
                 """)
 
                 st.divider()
