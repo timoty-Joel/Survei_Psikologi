@@ -559,28 +559,34 @@ def build_subdimension_hbar_chart(items, title_text, xaxis_title="Skor Rata-Rata
     return fig
 
 # =====================================================================
-# MODAL POP-UP DIALOGS UNTUK HALAMAN HOOK (@st.dialog)
+# MODAL POP-UP DIALOGS UNTUK HALAMAN HOOK (@st.dialog) + CROSS-FILTERING
 # =====================================================================
 categories_list = list(SURVEY_QUESTIONS.keys())
+
+def _extract_selected_x(chart_event):
+    """Mengekstrak nilai sumbu X (misal nama Bidang / Dimensi / Gender) dari bar yang diklik pada Plotly chart."""
+    if not chart_event:
+        return None
+    try:
+        sel = chart_event.get("selection", {}) if isinstance(chart_event, dict) else getattr(chart_event, "selection", {})
+        points = sel.get("points", []) if isinstance(sel, dict) else getattr(sel, "points", [])
+        if points:
+            first_pt = points[0]
+            return first_pt.get("x") if isinstance(first_pt, dict) else getattr(first_pt, "x", None)
+    except Exception:
+        pass
+    return None
 
 @st.dialog("📊 Analitik Detail: Dimensi Utama", width="large")
 def dialog_top_dimension(dim_key, dim_score, df_scope):
     dim_meta = CATEGORY_METADATA.get(dim_key, {"label": dim_key, "icon": "📁", "desc": "", "short": dim_key})
     st.markdown(f"### {dim_meta.get('icon', '📁')} {dim_meta.get('label', dim_key)}")
     st.caption(dim_meta.get("desc", ""))
-    
-    col_d1, col_d2, col_d3 = st.columns(3)
-    with col_d1:
-        st.metric("Skor Rata-Rata", f"{dim_score:.1f} / 100")
-    with col_d2:
-        level = get_score_level(dim_score)
-        st.metric("Kategori Level", level)
-    with col_d3:
-        st.metric("Basis Responden", f"{len(df_scope)} Orang")
-    
-    st.markdown("<div style='height: 10px;'></div>", unsafe_allow_html=True)
+
     st.markdown("#### 🏢 Skor Rata-Rata Dimensi Ini Antar Bidang Kerja")
+    st.caption("💡 **Cross-Filter Interaktif:** Klik salah satu bar bidang di bawah untuk memfilter metrik dan rincian sub-dimensi khusus untuk bidang tersebut (klik area kosong untuk reset).")
     col_name = DIMENSION_COLUMNS.get(dim_key)
+    selected_bidang = None
     if col_name and col_name in df_scope.columns and "Bidang" in df_scope.columns:
         bidang_dim = df_scope.groupby("Bidang")[col_name].mean().reset_index()
         bidang_dim.columns = ["Bidang", "Skor"]
@@ -595,15 +601,42 @@ def dialog_top_dimension(dim_key, dim_score, df_scope):
         )
         fig_b.update_traces(textposition="outside", texttemplate="<b>%{y:.1f}</b>")
         fig_b.update_layout(yaxis=dict(range=[0, 115], title="Skor (0 - 100)", gridcolor="#f1f5f9"), height=300, showlegend=False, margin=dict(l=10, r=10, t=30, b=20))
-        st.plotly_chart(fig_b, use_container_width=True)
+        evt_b = st.plotly_chart(
+            fig_b,
+            use_container_width=True,
+            on_select="rerun",
+            selection_mode="points",
+            key=f"dlg_top_dim_bar_{dim_key}"
+        )
+        selected_bidang = _extract_selected_x(evt_b)
 
-    st.markdown("#### 🔬 Rincian Seluruh Sub-Dimensi di Dalam Dimensi Ini")
+    if selected_bidang and "Bidang" in df_scope.columns:
+        df_active = df_scope[df_scope["Bidang"] == selected_bidang]
+        scope_tag = f"Bidang {selected_bidang}"
+        active_score = round(float(df_active[col_name].mean()), 1) if col_name in df_active.columns and not df_active.empty else 0.0
+        st.info(f"🔎 **Filter Aktif:** Menampilkan analitik khusus **{scope_tag}** ({len(df_active)} responden). Klik area kosong pada grafik di atas untuk kembali ke semua bidang.")
+    else:
+        df_active = df_scope
+        scope_tag = "Semua Bidang"
+        active_score = dim_score
+
+    col_d1, col_d2, col_d3 = st.columns(3)
+    with col_d1:
+        st.metric(f"Skor Rata-Rata ({scope_tag})", f"{active_score:.1f} / 100")
+    with col_d2:
+        level = get_score_level(active_score)
+        st.metric("Kategori Level", level)
+    with col_d3:
+        st.metric("Basis Responden", f"{len(df_active)} Orang")
+
+    st.markdown("<div style='height: 10px;'></div>", unsafe_allow_html=True)
+    st.markdown(f"#### 🔬 Rincian Seluruh Sub-Dimensi di Dalam Dimensi Ini ({scope_tag})")
     subs = SUBDIMENSIONS_BY_CATEGORY.get(dim_key, [])
-    if subs:
-        sub_items, sub_tbl = collect_subdimension_items_from_df(df_scope, [dim_key])
+    if subs and not df_active.empty:
+        sub_items, sub_tbl = collect_subdimension_items_from_df(df_active, [dim_key])
         fig_subs = build_subdimension_hbar_chart(
             sub_items,
-            title_text=f"Sub-Dimensi: {dim_meta.get('label', dim_key)}"
+            title_text=f"Sub-Dimensi: {dim_meta.get('label', dim_key)} — {scope_tag}"
         )
         st.plotly_chart(fig_subs, use_container_width=True)
         st.dataframe(pd.DataFrame(sub_tbl), use_container_width=True, hide_index=True)
@@ -614,21 +647,16 @@ def dialog_top_dimension(dim_key, dim_score, df_scope):
     - Lakukan penyesuaian berkala pada bidang dengan skor ekstrem agar distribusi beban dan dukungan tetap seimbang.
     """)
 
-@st.dialog("🟢 Analitik Kekuatan Utama: Sub-Dimensi Favorable Tertinggi", width="large")
+@st.dialog("🟢 Analitik Kekuatan Utama: Sub-Dimensi Favorable", width="large")
 def dialog_top_favorable(sub_name, sub_score, df_scope):
     lbl = SUBDIMENSION_LABELS.get(sub_name, {"en": sub_name, "id": sub_name})
     st.markdown(f"### 🟢 {lbl['en']} ({lbl['id']})")
-    st.caption("Sub-dimensi dengan sifat **Favorable (Aspek Positif / Pelindung)** tertinggi di lingkungan kerja.")
-    
-    col_f1, col_f2 = st.columns(2)
-    with col_f1:
-        st.metric("Skor Rata-Rata Sub-Dimensi", f"{sub_score:.1f} / 100")
-    with col_f2:
-        st.metric("Status Evaluasi", "🟢 Kekuatan Utama (Risiko Rendah)")
-        
-    st.markdown("<div style='height: 10px;'></div>", unsafe_allow_html=True)
+    st.caption("Sub-dimensi dengan sifat **Favorable (Aspek Positif / Pelindung)** di lingkungan kerja.")
+
     st.markdown("#### 🏢 Skor Sub-Dimensi Ini per Bidang Kerja")
+    st.caption("💡 **Cross-Filter Interaktif:** Klik salah satu bar bidang untuk memfilter metrik dan daftar Top 5 Aspek Favorable di bawahnya.")
     col_s = SUBDIMENSION_COLUMNS.get(sub_name)
+    selected_bidang = None
     if col_s and col_s in df_scope.columns and "Bidang" in df_scope.columns:
         b_df = df_scope.groupby("Bidang")[col_s].mean().reset_index()
         b_df.columns = ["Bidang", "Skor"]
@@ -638,14 +666,40 @@ def dialog_top_favorable(sub_name, sub_score, df_scope):
         )
         fig_b.update_traces(textposition="outside", texttemplate="<b>%{y:.1f}</b>")
         fig_b.update_layout(yaxis=dict(range=[0, 115], title="Skor (0 - 100)", gridcolor="#f1f5f9"), height=290, showlegend=False, margin=dict(l=10, r=10, t=30, b=20))
-        st.plotly_chart(fig_b, use_container_width=True)
-    
-    # 5 Sub-dimensi Favorable tertinggi di organisasi
-    st.markdown("#### 🏆 Top 5 Aspek Favorable (Kekuatan) Organisasi Lainnya")
+        evt_f = st.plotly_chart(
+            fig_b,
+            use_container_width=True,
+            on_select="rerun",
+            selection_mode="points",
+            key=f"dlg_top_fav_bar_{sub_name}"
+        )
+        selected_bidang = _extract_selected_x(evt_f)
+
+    if selected_bidang and "Bidang" in df_scope.columns:
+        df_active = df_scope[df_scope["Bidang"] == selected_bidang]
+        scope_tag = f"Bidang {selected_bidang}"
+        active_score = round(float(df_active[col_s].mean()), 1) if col_s in df_active.columns and not df_active.empty else 0.0
+        st.info(f"🔎 **Filter Aktif:** Menampilkan analitik khusus **{scope_tag}** ({len(df_active)} responden). Klik area kosong pada grafik untuk reset.")
+    else:
+        df_active = df_scope
+        scope_tag = "Semua Bidang"
+        active_score = sub_score
+
+    _, status_txt, _ = get_subdimension_status(sub_name, active_score)
+    col_f1, col_f2, col_f3 = st.columns(3)
+    with col_f1:
+        st.metric(f"Skor ({scope_tag})", f"{active_score:.1f} / 100")
+    with col_f2:
+        st.metric("Status Evaluasi", status_txt)
+    with col_f3:
+        st.metric("Responden", f"{len(df_active)} Orang")
+
+    # 5 Sub-dimensi Favorable tertinggi pada scope aktif
+    st.markdown(f"#### 🏆 Top 5 Aspek Favorable (Kekuatan) — {scope_tag}")
     all_fav = {}
     for s, c in SUBDIMENSION_COLUMNS.items():
-        if SUBDIMENSION_POLARITY.get(s) == "Favorable" and c in df_scope.columns:
-            all_fav[s] = df_scope[c].mean()
+        if SUBDIMENSION_POLARITY.get(s) == "Favorable" and c in df_active.columns and not df_active.empty:
+            all_fav[s] = df_active[c].mean()
     top5_fav = sorted(all_fav.items(), key=lambda x: x[1], reverse=True)[:5]
     top5_rows = []
     for rank, (s, sc) in enumerate(top5_fav, 1):
@@ -663,17 +717,12 @@ def dialog_top_favorable(sub_name, sub_score, df_scope):
 def dialog_top_unfavorable(sub_name, sub_score, df_scope):
     lbl = SUBDIMENSION_LABELS.get(sub_name, {"en": sub_name, "id": sub_name})
     st.markdown(f"### 🔴 {lbl['en']} ({lbl['id']})")
-    st.caption("Sub-dimensi dengan sifat **Unfavorable (Beban Kerja / Pemicu Stres)** dengan skor tertinggi yang perlu dimitigasi.")
-    
-    col_u1, col_u2 = st.columns(2)
-    with col_u1:
-        st.metric("Skor Rata-Rata Beban", f"{sub_score:.1f} / 100")
-    with col_u2:
-        st.metric("Tingkat Prioritas", "🔴 Prioritas Intervensi K3")
-        
-    st.markdown("<div style='height: 10px;'></div>", unsafe_allow_html=True)
+    st.caption("Sub-dimensi dengan sifat **Unfavorable (Beban Kerja / Pemicu Stres)** yang perlu dimitigasi.")
+
     st.markdown("#### 🏢 Bidang Kerja Yang Terbebani oleh Aspek Ini")
+    st.caption("💡 **Cross-Filter Interaktif:** Klik salah satu bar bidang untuk memfilter metrik dan Top 5 Stressor khusus pada bidang tersebut.")
     col_s = SUBDIMENSION_COLUMNS.get(sub_name)
+    selected_bidang = None
     if col_s and col_s in df_scope.columns and "Bidang" in df_scope.columns:
         b_df = df_scope.groupby("Bidang")[col_s].mean().reset_index()
         b_df.columns = ["Bidang", "Skor"]
@@ -684,14 +733,40 @@ def dialog_top_unfavorable(sub_name, sub_score, df_scope):
         )
         fig_b.update_traces(textposition="outside", texttemplate="<b>%{y:.1f}</b>")
         fig_b.update_layout(yaxis=dict(range=[0, 115], title="Skor Beban (0 - 100)", gridcolor="#f1f5f9"), height=290, showlegend=False, margin=dict(l=10, r=10, t=30, b=20))
-        st.plotly_chart(fig_b, use_container_width=True)
+        evt_u = st.plotly_chart(
+            fig_b,
+            use_container_width=True,
+            on_select="rerun",
+            selection_mode="points",
+            key=f"dlg_top_unfav_bar_{sub_name}"
+        )
+        selected_bidang = _extract_selected_x(evt_u)
 
-    # 5 Sub-dimensi Unfavorable tertinggi
-    st.markdown("#### ⚠️ Top 5 Aspek Beban Kerja (Stressor) Organisasi")
+    if selected_bidang and "Bidang" in df_scope.columns:
+        df_active = df_scope[df_scope["Bidang"] == selected_bidang]
+        scope_tag = f"Bidang {selected_bidang}"
+        active_score = round(float(df_active[col_s].mean()), 1) if col_s in df_active.columns and not df_active.empty else 0.0
+        st.info(f"🔎 **Filter Aktif:** Menampilkan analitik khusus **{scope_tag}** ({len(df_active)} responden). Klik area kosong pada grafik untuk reset.")
+    else:
+        df_active = df_scope
+        scope_tag = "Semua Bidang"
+        active_score = sub_score
+
+    _, status_txt, _ = get_subdimension_status(sub_name, active_score)
+    col_u1, col_u2, col_u3 = st.columns(3)
+    with col_u1:
+        st.metric(f"Skor Beban ({scope_tag})", f"{active_score:.1f} / 100")
+    with col_u2:
+        st.metric("Status / Prioritas", status_txt)
+    with col_u3:
+        st.metric("Responden", f"{len(df_active)} Orang")
+
+    # 5 Sub-dimensi Unfavorable tertinggi pada scope aktif
+    st.markdown(f"#### ⚠️ Top 5 Aspek Beban Kerja (Stressor) — {scope_tag}")
     all_unfav = {}
     for s, c in SUBDIMENSION_COLUMNS.items():
-        if SUBDIMENSION_POLARITY.get(s) == "Unfavorable" and c in df_scope.columns:
-            all_unfav[s] = df_scope[c].mean()
+        if SUBDIMENSION_POLARITY.get(s) == "Unfavorable" and c in df_active.columns and not df_active.empty:
+            all_unfav[s] = df_active[c].mean()
     top5_unfav = sorted(all_unfav.items(), key=lambda x: x[1], reverse=True)[:5]
     top5_unfav_rows = []
     for rank, (s, sc) in enumerate(top5_unfav, 1):
@@ -711,15 +786,10 @@ def dialog_lowest_favorable(sub_name, sub_score, df_scope):
     st.markdown(f"### 🟡 {lbl['en']} ({lbl['id']})")
     st.caption("Sub-dimensi aspek positif (**Favorable**) dengan skor terendah yang paling mendesak ditingkatkan.")
 
-    col_l1, col_l2 = st.columns(2)
-    with col_l1:
-        st.metric("Skor Rata-Rata Saat Ini", f"{sub_score:.1f} / 100")
-    with col_l2:
-        st.metric("Status Evaluasi", "🟡 Defisit Sumber Daya Kerja")
-
-    st.markdown("<div style='height: 10px;'></div>", unsafe_allow_html=True)
     st.markdown("#### 🏢 Skor per Bidang Kerja")
+    st.caption("💡 **Cross-Filter Interaktif:** Klik salah satu bar bidang untuk melihat 5 aspek Favorable terendah di bidang tersebut.")
     col_s = SUBDIMENSION_COLUMNS.get(sub_name)
+    selected_bidang = None
     if col_s and col_s in df_scope.columns and "Bidang" in df_scope.columns:
         b_df = df_scope.groupby("Bidang")[col_s].mean().reset_index()
         b_df.columns = ["Bidang", "Skor"]
@@ -729,7 +799,46 @@ def dialog_lowest_favorable(sub_name, sub_score, df_scope):
         )
         fig_b.update_traces(textposition="outside", texttemplate="<b>%{y:.1f}</b>")
         fig_b.update_layout(yaxis=dict(range=[0, 115], title="Skor (0 - 100)", gridcolor="#f1f5f9"), height=290, showlegend=False, margin=dict(l=10, r=10, t=30, b=20))
-        st.plotly_chart(fig_b, use_container_width=True)
+        evt_l = st.plotly_chart(
+            fig_b,
+            use_container_width=True,
+            on_select="rerun",
+            selection_mode="points",
+            key=f"dlg_low_fav_bar_{sub_name}"
+        )
+        selected_bidang = _extract_selected_x(evt_l)
+
+    if selected_bidang and "Bidang" in df_scope.columns:
+        df_active = df_scope[df_scope["Bidang"] == selected_bidang]
+        scope_tag = f"Bidang {selected_bidang}"
+        active_score = round(float(df_active[col_s].mean()), 1) if col_s in df_active.columns and not df_active.empty else 0.0
+        st.info(f"🔎 **Filter Aktif:** Menampilkan analitik khusus **{scope_tag}** ({len(df_active)} responden). Klik area kosong pada grafik untuk reset.")
+    else:
+        df_active = df_scope
+        scope_tag = "Semua Bidang"
+        active_score = sub_score
+
+    _, status_txt, _ = get_subdimension_status(sub_name, active_score)
+    col_l1, col_l2, col_l3 = st.columns(3)
+    with col_l1:
+        st.metric(f"Skor Saat Ini ({scope_tag})", f"{active_score:.1f} / 100")
+    with col_l2:
+        st.metric("Status Evaluasi", status_txt)
+    with col_l3:
+        st.metric("Responden", f"{len(df_active)} Orang")
+
+    # 5 Sub-dimensi Favorable terendah pada scope aktif
+    st.markdown(f"#### 📉 5 Aspek Favorable Terendah — {scope_tag}")
+    all_fav_low = {}
+    for s, c in SUBDIMENSION_COLUMNS.items():
+        if SUBDIMENSION_POLARITY.get(s) == "Favorable" and c in df_active.columns and not df_active.empty:
+            all_fav_low[s] = df_active[c].mean()
+    bot5_fav = sorted(all_fav_low.items(), key=lambda x: x[1])[:5]
+    bot5_rows = []
+    for rank, (s, sc) in enumerate(bot5_fav, 1):
+        slbl = SUBDIMENSION_LABELS.get(s, {"en": s, "id": s})
+        bot5_rows.append({"Prioritas": f"#{rank}", "Sub-Dimensi": f"{slbl['en']} ({slbl['id']})", "Skor": round(sc, 1), "Kategori": get_score_level(sc)})
+    st.dataframe(pd.DataFrame(bot5_rows), use_container_width=True, hide_index=True)
 
     st.markdown("""
     🛠️ **Rekomendasi Tindak Lanjut**:
@@ -737,35 +846,23 @@ def dialog_lowest_favorable(sub_name, sub_score, df_scope):
     - Programkan pelatihan kepemimpinan empati untuk supervisor dan tinjau kembali kejelasan deskripsi pekerjaan.
     """)
 
-@st.dialog("🏢 Analitik Dimensi Tertinggi Bidang Kerja", width="large")
+@st.dialog("🏢 Analitik Dimensi Bidang Kerja", width="large")
 def dialog_bidang_top_dimension(bidang_name, dim_key, dim_score, df_scope):
-    dim_meta = CATEGORY_METADATA.get(dim_key, {"label": dim_key, "icon": "📁", "desc": "", "short": dim_key})
     b_color = BIDANG_COLOR_MAP.get(bidang_name, "#3b82f6")
     df_b = df_scope[df_scope["Bidang"] == bidang_name] if "Bidang" in df_scope.columns else pd.DataFrame()
     n_b = len(df_b)
     
     st.markdown(f"### 🏢 Bidang: <span style='color:{b_color};'>{bidang_name}</span>", unsafe_allow_html=True)
-    st.caption(f"Analisis profil dimensi faktor psikososial tertinggi pada unit kerja **{bidang_name}** ({n_b} responden terfilter).")
-    
-    col_d1, col_d2, col_d3 = st.columns(3)
-    with col_d1:
-        st.metric("Dimensi Tertinggi", f"{dim_meta.get('icon', '📁')} {dim_meta.get('short', dim_key)}")
-    with col_d2:
-        level = get_score_level(dim_score)
-        st.metric("Skor Rata-Rata Bidang", f"{dim_score:.1f} / 100", delta=level)
-    with col_d3:
-        all_avg = df_scope[DIMENSION_COLUMNS[dim_key]].mean() if dim_key in DIMENSION_COLUMNS and DIMENSION_COLUMNS[dim_key] in df_scope.columns else 0.0
-        diff = dim_score - all_avg
-        st.metric("Rata-Rata Organisasi", f"{all_avg:.1f} / 100", delta=f"{diff:+.1f} poin vs all")
-        
-    st.markdown("<div style='height: 10px;'></div>", unsafe_allow_html=True)
+    st.caption(f"Analisis profil 8 dimensi faktor psikososial pada unit kerja **{bidang_name}** ({n_b} responden terfilter).")
+
     st.markdown(f"#### 📊 Profil 8 Dimensi Psikososial di Bidang {bidang_name}")
-    st.caption("Perbandingan skor seluruh 8 dimensi untuk melihat posisi dimensi tertinggi dibandingkan dimensi lainnya.")
+    st.caption("💡 **Cross-Filter Interaktif:** Klik salah satu bar dimensi di bawah untuk menampilkan rincian sub-dimensi dari dimensi yang diklik.")
     
+    short_to_key = {CATEGORY_METADATA.get(k, {}).get("short", k): k for k in categories_list}
     dim_rows = []
     for k in categories_list:
         c_col = DIMENSION_COLUMNS.get(k)
-        s_val = round(df_b[c_col].mean(), 1) if c_col and c_col in df_b.columns else 0.0
+        s_val = round(df_b[c_col].mean(), 1) if c_col and c_col in df_b.columns and not df_b.empty else 0.0
         dim_rows.append({
             "Dimensi": CATEGORY_METADATA.get(k, {}).get("short", k),
             "Skor": s_val,
@@ -789,32 +886,45 @@ def dialog_bidang_top_dimension(bidang_name, dim_key, dim_score, df_scope):
         showlegend=False,
         margin=dict(l=10, r=10, t=30, b=30)
     )
-    st.plotly_chart(fig_b_dims, use_container_width=True)
+    evt_bd = st.plotly_chart(
+        fig_b_dims,
+        use_container_width=True,
+        on_select="rerun",
+        selection_mode="points",
+        key=f"dlg_bidang_dims_bar_{bidang_name}"
+    )
+    clicked_short = _extract_selected_x(evt_bd)
+    active_dim_key = short_to_key.get(clicked_short, dim_key)
+    active_dim_meta = CATEGORY_METADATA.get(active_dim_key, {"label": active_dim_key, "icon": "📁", "desc": "", "short": active_dim_key})
+    active_dim_col = DIMENSION_COLUMNS.get(active_dim_key)
+    active_dim_score = round(float(df_b[active_dim_col].mean()), 1) if active_dim_col and active_dim_col in df_b.columns and not df_b.empty else dim_score
+
+    if clicked_short and clicked_short in short_to_key:
+        st.info(f"🔎 **Filter Aktif:** Menampilkan rincian dimensi **{active_dim_meta.get('label', active_dim_key)}** di Bidang {bidang_name}. Klik area kosong untuk kembali ke dimensi tertinggi.")
+
+    col_d1, col_d2, col_d3 = st.columns(3)
+    with col_d1:
+        st.metric("Dimensi Ditampilkan", f"{active_dim_meta.get('icon', '📁')} {active_dim_meta.get('short', active_dim_key)}")
+    with col_d2:
+        level = get_score_level(active_dim_score)
+        st.metric("Skor Rata-Rata Bidang", f"{active_dim_score:.1f} / 100", delta=level)
+    with col_d3:
+        all_avg = df_scope[active_dim_col].mean() if active_dim_col and active_dim_col in df_scope.columns else 0.0
+        diff = active_dim_score - all_avg
+        st.metric("Rata-Rata Organisasi", f"{all_avg:.1f} / 100", delta=f"{diff:+.1f} poin vs all")
     
-    # Sub-dimensi di dalam dimensi tertinggi
-    subs = SUBDIMENSIONS_BY_CATEGORY.get(dim_key, [])
+    # Sub-dimensi di dalam dimensi aktif
+    subs = SUBDIMENSIONS_BY_CATEGORY.get(active_dim_key, [])
     if subs:
-        st.markdown(f"#### 🔬 Rincian Sub-Dimensi di Dalam {dim_meta.get('label', dim_key)}")
-        st.caption("Pendorong skor pada dimensi tertinggi ini di bidang terkait.")
-        sub_items = []
-        for s in subs:
-            c_sub = SUBDIMENSION_COLUMNS.get(s)
-            val = df_b[c_sub].mean() if c_sub and c_sub in df_b.columns else 0.0
-            lbl = SUBDIMENSION_LABELS.get(s, {"en": s, "id": s})
-            polarity = SUBDIMENSION_POLARITY.get(s, "Favorable")
-            sub_items.append({
-                "name": f"{lbl['en']} ({lbl['id']})",
-                "score": val,
-                "level": get_score_level(val),
-                "polarity": polarity,
-                "status": "Aman" if (polarity == "Favorable" and val >= 66.67) or (polarity == "Unfavorable" and val < 33.33) else "Perhatian"
-            })
+        st.markdown(f"#### 🔬 Rincian Sub-Dimensi di Dalam {active_dim_meta.get('label', active_dim_key)}")
+        sub_items, sub_tbl = collect_subdimension_items_from_df(df_b, [active_dim_key])
         fig_subs = build_subdimension_hbar_chart(
             sub_items,
-            title_text=f"Sub-Dimensi {dim_meta.get('short', dim_key)} — {bidang_name}",
+            title_text=f"Sub-Dimensi {active_dim_meta.get('short', active_dim_key)} — {bidang_name}",
             xaxis_title="Skor Rata-Rata Sub-Dimensi (0 - 100)"
         )
         st.plotly_chart(fig_subs, use_container_width=True)
+        st.dataframe(pd.DataFrame(sub_tbl), use_container_width=True, hide_index=True)
 
     st.markdown("""
     💡 **Rekomendasi Analitis**:
@@ -1167,6 +1277,7 @@ def dialog_dass42_gender_detail(subscale_name, df_scope):
     st.markdown("<div style='height: 8px;'></div>", unsafe_allow_html=True)
 
     # Bar chart skor rata-rata subskala ini per gender
+    st.caption("💡 **Cross-Filter Interaktif:** Klik salah satu bar jenis kelamin di bawah untuk memfilter distribusi keparahan dan rincian bidang khusus untuk jenis kelamin tersebut (klik area kosong untuk reset).")
     df_sum_g = pd.DataFrame(summary_rows)
     fig_bar_g = px.bar(
         df_sum_g,
@@ -1187,15 +1298,27 @@ def dialog_dass42_gender_detail(subscale_name, df_scope):
         plot_bgcolor="white",
         paper_bgcolor="white"
     )
-    st.plotly_chart(fig_bar_g, use_container_width=True)
+    evt_dg = st.plotly_chart(
+        fig_bar_g,
+        use_container_width=True,
+        on_select="rerun",
+        selection_mode="points",
+        key=f"dlg_dass_gender_bar_{subscale_name}"
+    )
+    selected_gender = _extract_selected_x(evt_dg)
+    active_genders = [selected_gender] if (selected_gender and selected_gender in all_g) else all_g
+    df_g_active = df_scope[df_scope["Jenis_Kelamin"].isin(active_genders)]
 
-    # Distribusi tingkat keparahan per gender
-    if sev_col in df_scope.columns:
-        st.markdown(f"#### 🎯 Distribusi Tingkat Keparahan {subscale_name} per Jenis Kelamin")
-        pie_cols = st.columns(len(all_g))
-        for idx_g, g in enumerate(all_g):
+    if selected_gender and selected_gender in all_g:
+        st.info(f"🔎 **Filter Aktif:** Menampilkan distribusi keparahan dan rincian bidang khusus **{selected_gender}** ({len(df_g_active)} responden). Klik area kosong pada grafik untuk reset.")
+
+    # Distribusi tingkat keparahan per gender (terfilter)
+    if sev_col in df_g_active.columns:
+        st.markdown(f"#### 🎯 Distribusi Tingkat Keparahan {subscale_name} ({', '.join(active_genders)})")
+        pie_cols = st.columns(len(active_genders))
+        for idx_g, g in enumerate(active_genders):
             with pie_cols[idx_g]:
-                gdf = df_scope[df_scope["Jenis_Kelamin"] == g]
+                gdf = df_g_active[df_g_active["Jenis_Kelamin"] == g]
                 s_counts = pd.Categorical(gdf[sev_col], categories=DASS42_SEVERITY_ORDER, ordered=True).value_counts().reset_index()
                 s_counts.columns = ["Tingkat", "Jumlah"]
                 s_counts = s_counts[s_counts["Jumlah"] > 0]
@@ -1214,8 +1337,22 @@ def dialog_dass42_gender_detail(subscale_name, df_scope):
                     fig_pg.update_layout(height=270, showlegend=True, margin=dict(l=5, r=5, t=35, b=5), legend=dict(orientation="h", y=-0.08, x=0.5, xanchor="center"))
                     st.plotly_chart(fig_pg, use_container_width=True)
 
-    st.markdown("#### 📋 Tabel Ringkasan Statistik per Jenis Kelamin")
-    st.dataframe(df_sum_g, use_container_width=True, hide_index=True)
+    # Rincian skor per bidang untuk gender aktif
+    if "Bidang" in df_g_active.columns and not df_g_active.empty:
+        st.markdown(f"#### 🏢 Skor {subscale_name} per Bidang ({', '.join(active_genders)})")
+        b_df_g = df_g_active.groupby("Bidang")[score_col].apply(lambda s: pd.to_numeric(s, errors="coerce").mean()).reset_index()
+        b_df_g.columns = ["Bidang", "Skor"]
+        b_df_g["Skor"] = b_df_g["Skor"].round(1)
+        fig_bg = px.bar(
+            b_df_g, x="Bidang", y="Skor", color="Bidang", color_discrete_map=BIDANG_COLOR_MAP, text="Skor"
+        )
+        fig_bg.update_traces(textposition="outside", texttemplate="<b>%{y:.1f}</b>")
+        fig_bg.update_layout(yaxis=dict(range=[0, 46], title="Skor (0–42)", gridcolor="#f1f5f9"), xaxis=dict(title=""), height=270, showlegend=False, margin=dict(l=10, r=10, t=20, b=15), plot_bgcolor="white", paper_bgcolor="white")
+        st.plotly_chart(fig_bg, use_container_width=True)
+
+    st.markdown("#### 📋 Tabel Ringkasan Statistik")
+    df_sum_show = df_sum_g[df_sum_g["Jenis Kelamin"].isin(active_genders)]
+    st.dataframe(df_sum_show, use_container_width=True, hide_index=True)
 
 
 def render_dass42_dashboard():
