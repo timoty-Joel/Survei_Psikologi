@@ -1986,11 +1986,14 @@ if menu == "📝 Form Survei":
         with st.container(border=True):
             st.markdown("#### 📌 Petunjuk Pengisian DASS-42:")
             st.markdown("""
-            Bacalah setiap pernyataan di bawah ini dan pilih angka yang paling menggambarkan kondisi yang Anda alami:
-            * **0** : Tidak ada atau tidak pernah
-            * **1** : Sesuai dengan yang dialami sampai tingkat tertentu, atau kadang-kadang
-            * **2** : Sering
-            * **3** : Sangat sesuai dengan yang dialami, atau hampir setiap saat
+            Instruksi : Kuesioner ini terdiri dari berbagai pernyataan yang mungkin sesuai dengan pengalaman anda dalam menghadapi situasi hidup sehari-hari. Terdapat empat pilihan jawaban yang disediakan untuk setiap pernyataan yaitu :
+
+            * **0** : Tidak sesuai dengan saya sama sekali, atau tidak pernah.
+            * **1** : Sesuai dengan saya sampai tingkat tertentu, atau kadang kadang.
+            * **2** : Sesuai dengan saya sampai batas yang dapat dipertimbangkan / lumayan sering.
+            * **3** : Sangat sesuai dengan saya, atau sering sekali.
+
+            Selanjutnya, anda diminta untuk menjawab dengan cara "memilih” pada salah satu kolom yang paling sesuai dengan keadaan anda selama 1 minggu terakhir (7 hari terakhir). Tidak ada jawaban yang benar ataupun salah, karena itu isilah sesuai dengan keadaan anda yang sesungguhnya, yaitu berdasarkan jawaban pertama yang terlintas dalam pikiran anda.
             """)
 
         answered_dass_cnt = sum(

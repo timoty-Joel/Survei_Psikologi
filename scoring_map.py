@@ -891,10 +891,10 @@ DASS42_OPTIONS = [
 ]
 
 DASS42_SCORING_MAP = {
-    "0 - Tidak ada atau tidak pernah": 0,
-    "1 - Sesuai dengan yang dialami sampai tingkat tertentu, atau kadang-kadang": 1,
-    "2 - Sering": 2,
-    "3 - Sangat sesuai dengan yang dialami, atau hampir setiap saat": 3,
+    "0 - Tidak sesuai dengan saya sama sekali, atau tidak pernah": 0,
+    "1 - Sesuai dengan saya sampai tingkat tertentu, atau kadang kadang": 1,
+    "2 - Sesuai dengan saya sampai batas yang dapat dipertimbangkan / lumayan sering.": 2,
+    "3 - Sangat sesuai dengan saya, atau sering sekali.": 3,
     "0": 0,
     "1": 1,
     "2": 2,
