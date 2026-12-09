@@ -365,7 +365,7 @@ if "submission_result" not in st.session_state:
 # 3. SIDEBAR NAVIGATION & KONTROL AKSES
 with st.sidebar:
     st.markdown("### 🧠 Psikologi Kerja")
-    st.markdown("<p style='font-size:12px; color:#64748b; margin-top:-10px;'>Sistem Pemetaan Faktor Psikososial dan Stress Kerja</p>", unsafe_allow_html=True)
+    st.markdown("<p style='font-size:12px; color:#64748b; margin-top:-10px;'>Sistem Pemetaan Faktor Psikososial dan Skrining Kesehatan Mental</p>", unsafe_allow_html=True)
     st.divider()
 
     if st.session_state["is_admin"]:
@@ -1665,15 +1665,15 @@ if menu == "📝 Form Survei":
     if selected_q == "dass42":
         st.markdown("""
         <div class="hero-banner" style="background: linear-gradient(135deg, #1e1b4b 0%, #312e81 50%, #0d9488 100%);">
-            <h1>🌿 Formulir Kuesioner DASS-42</h1>
-            <p>Depression Anxiety Stress Scales (DASS-42) untuk memetakan tingkat depresi, kecemasan, dan stres kerja pegawai.</p>
+            <h1>🌿 Formulir Skrining Kesehatan Mental</h1>
+            <p>Kuesioner Depression Anxiety Stress Scales (DASS-42) untuk memperoleh gambaran awal kondisi kesehatan mental pegawai melalui pengukuran gejala depresi, kecemasan, dan stres.</p>
         </div>
         """, unsafe_allow_html=True)
     else:
         st.markdown("""
         <div class="hero-banner">
-            <h1>📋 Formulir Survei Psikologi Kerja</h1>
-            <p>Survei ini bertujuan untuk memetakan kondisi beban kerja, kepemimpinan, dan kesejahteraan psikologis karyawan di lingkungan kerja Direktorat Pengujian, Promosi, dan Pengendalian K3.</p>
+            <h1>📋 Formulir Pengukuran Faktor Psikososial</h1>
+            <p>Kuesioner untuk mengidentifikasi dan memetakan kondisi fkator psikososial di lingkungan kerja sebagai bahan evaluasi dan upaya peningkatan kualitas lingkungan kerja.</p>
         </div>
         """, unsafe_allow_html=True)
 
