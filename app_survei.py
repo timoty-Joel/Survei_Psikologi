@@ -1107,8 +1107,117 @@ def render_hook_dashboard(df_filtered, df):
     st.markdown("<div style='height: 24px;'></div>", unsafe_allow_html=True)
 
 # =====================================================================
-# FUNGSI RENDER DASHBOARD KHUSUS KUESIONER 2: DASS-42
+# DIALOG & FUNGSI RENDER DASHBOARD KHUSUS KUESIONER 2: DASS-42
 # =====================================================================
+@st.dialog("🚻 Analisis Detail DASS-42 Berdasarkan Jenis Kelamin", width="large")
+def dialog_dass42_gender_detail(subscale_name, df_scope):
+    icon_map = {"Depresi": "🌧️", "Kecemasan": "⚡", "Stress": "🔥"}
+    sev_color_map = {
+        "Normal": "#10b981",
+        "Ringan": "#3b82f6",
+        "Sedang": "#f59e0b",
+        "Parah": "#ea580c",
+        "Sangat parah": "#dc2626"
+    }
+    score_col = DASS42_SUBSCALE_COLUMNS.get(subscale_name)
+    sev_col = f"Tingkat_{subscale_name}"
+
+    st.markdown(f"### {icon_map.get(subscale_name, '🌿')} Detail Subskala {subscale_name} per Jenis Kelamin")
+    st.caption(f"Analisis perbandingan skor dan distribusi tingkat keparahan **{subscale_name}** antara responden Laki-laki dan Perempuan (rentang 0–42).")
+
+    if "Jenis_Kelamin" not in df_scope.columns or not score_col or score_col not in df_scope.columns:
+        st.info("Data jenis kelamin atau skor subskala tidak tersedia.")
+        return
+
+    genders = [g for g in ["Laki-laki", "Perempuan"] if g in df_scope["Jenis_Kelamin"].dropna().unique()]
+    extra_g = [g for g in df_scope["Jenis_Kelamin"].dropna().unique() if g not in genders]
+    all_g = genders + extra_g
+
+    if not all_g:
+        st.info("Belum ada data jenis kelamin pada filter ini.")
+        return
+
+    # Metrik komparasi per gender
+    m_cols = st.columns(len(all_g))
+    summary_rows = []
+    for idx_g, g in enumerate(all_g):
+        gdf = df_scope[df_scope["Jenis_Kelamin"] == g]
+        sc_series = pd.to_numeric(gdf[score_col], errors="coerce").dropna()
+        avg_g = round(sc_series.mean(), 1) if not sc_series.empty else 0.0
+        min_g = int(sc_series.min()) if not sc_series.empty else 0
+        max_g = int(sc_series.max()) if not sc_series.empty else 0
+        sev_g = get_dass42_severity(subscale_name, avg_g)
+        n_g = len(gdf)
+        n_gejala = int((gdf[sev_col] != "Normal").sum()) if sev_col in gdf.columns else 0
+        pct_gejala = round((n_gejala / n_g) * 100, 1) if n_g > 0 else 0.0
+
+        with m_cols[idx_g]:
+            st.metric(f"{g} ({n_g} org)", f"{avg_g:.1f} / 42", delta=f"{sev_g} • {pct_gejala}% Bergejala", delta_color="off")
+
+        summary_rows.append({
+            "Jenis Kelamin": g,
+            "Jumlah Responden": n_g,
+            "Rata-Rata Skor": avg_g,
+            "Skor Minimum": min_g,
+            "Skor Maksimum": max_g,
+            "Kategori Rata-Rata": sev_g,
+            "Bergejala (≥ Ringan)": f"{n_gejala} org ({pct_gejala}%)"
+        })
+
+    st.markdown("<div style='height: 8px;'></div>", unsafe_allow_html=True)
+
+    # Bar chart skor rata-rata subskala ini per gender
+    df_sum_g = pd.DataFrame(summary_rows)
+    fig_bar_g = px.bar(
+        df_sum_g,
+        x="Jenis Kelamin",
+        y="Rata-Rata Skor",
+        color="Jenis Kelamin",
+        color_discrete_map={"Laki-laki": "#3b82f6", "Perempuan": "#ec4899"},
+        text="Rata-Rata Skor",
+        title=f"Perbandingan Rata-Rata Skor {subscale_name} (0–42)"
+    )
+    fig_bar_g.update_traces(textposition="outside", texttemplate="<b>%{y:.1f}</b>")
+    fig_bar_g.update_layout(
+        yaxis=dict(range=[0, 46], title="Skor Rata-Rata (0–42)", gridcolor="#f1f5f9"),
+        xaxis=dict(title=""),
+        height=290,
+        showlegend=False,
+        margin=dict(l=10, r=10, t=35, b=15),
+        plot_bgcolor="white",
+        paper_bgcolor="white"
+    )
+    st.plotly_chart(fig_bar_g, use_container_width=True)
+
+    # Distribusi tingkat keparahan per gender
+    if sev_col in df_scope.columns:
+        st.markdown(f"#### 🎯 Distribusi Tingkat Keparahan {subscale_name} per Jenis Kelamin")
+        pie_cols = st.columns(len(all_g))
+        for idx_g, g in enumerate(all_g):
+            with pie_cols[idx_g]:
+                gdf = df_scope[df_scope["Jenis_Kelamin"] == g]
+                s_counts = pd.Categorical(gdf[sev_col], categories=DASS42_SEVERITY_ORDER, ordered=True).value_counts().reset_index()
+                s_counts.columns = ["Tingkat", "Jumlah"]
+                s_counts = s_counts[s_counts["Jumlah"] > 0]
+                if not s_counts.empty:
+                    fig_pg = px.pie(
+                        s_counts,
+                        names="Tingkat",
+                        values="Jumlah",
+                        hole=0.45,
+                        title=f"{g} ({len(gdf)} org)",
+                        color="Tingkat",
+                        color_discrete_map=sev_color_map,
+                        category_orders={"Tingkat": DASS42_SEVERITY_ORDER}
+                    )
+                    fig_pg.update_traces(textposition="inside", texttemplate="<b>%{label}</b><br>%{value} (%{percent})")
+                    fig_pg.update_layout(height=270, showlegend=True, margin=dict(l=5, r=5, t=35, b=5), legend=dict(orientation="h", y=-0.08, x=0.5, xanchor="center"))
+                    st.plotly_chart(fig_pg, use_container_width=True)
+
+    st.markdown("#### 📋 Tabel Ringkasan Statistik per Jenis Kelamin")
+    st.dataframe(df_sum_g, use_container_width=True, hide_index=True)
+
+
 def render_dass42_dashboard():
     """Menampilkan Dashboard Analisis & Rekapitulasi khusus Kuesioner DASS-42."""
     df_d, src_d = load_dass42_data()
@@ -1260,6 +1369,112 @@ def render_dass42_dashboard():
                         st.plotly_chart(fig_p, use_container_width=True)
                     else:
                         st.info(f"Belum ada data {sub_lbl}.")
+
+    st.markdown("<div style='height: 16px;'></div>", unsafe_allow_html=True)
+
+    # CARD 1: DEPRESI, KECEMASAN, & STRESS PALING TINGGI BERDASARKAN JENIS KELAMIN
+    st.markdown("#### 🚻 Tingkat Tertinggi Depresi, Kecemasan, & Stress Berdasarkan Jenis Kelamin")
+    st.caption("Menampilkan kelompok jenis kelamin dengan rata-rata skor tertinggi pada masing-masing subskala DASS-42. Klik **Analisis Detail** untuk melihat rincian lengkapnya.")
+
+    sub_style_meta = [
+        ("Depresi", "🌧️", "hook-tag-blue", "#3b82f6"),
+        ("Kecemasan", "⚡", "hook-tag-yellow", "#f59e0b"),
+        ("Stress", "🔥", "hook-tag-red", "#ef4444"),
+    ]
+    col_gcard = st.columns(3)
+    for idx_gc, (sub_lbl, sub_icon, tag_cls, accent_hex) in enumerate(sub_style_meta):
+        score_col = DASS42_SUBSCALE_COLUMNS[sub_lbl]
+        with col_gcard[idx_gc]:
+            with st.container(border=True):
+                if "Jenis_Kelamin" in df_f.columns and score_col in df_f.columns:
+                    g_means = df_f.groupby("Jenis_Kelamin")[score_col].apply(lambda s: pd.to_numeric(s, errors="coerce").mean()).dropna()
+                    if not g_means.empty:
+                        hi_g = g_means.idxmax()
+                        hi_v = round(float(g_means.max()), 1)
+                        hi_sev = get_dass42_severity(sub_lbl, hi_v)
+                        hi_n = int((df_f["Jenis_Kelamin"] == hi_g).sum())
+
+                        # Pembanding gender lain
+                        other_parts = [f"{og}: <b>{round(float(ov), 1)}</b>" for og, ov in g_means.items() if og != hi_g]
+                        comp_text = f"Dibanding {' | '.join(other_parts)}" if other_parts else f"Total {hi_n} responden"
+
+                        st.markdown(f"""
+                        <div style="min-height: 148px; margin-bottom: 8px;">
+                            <span class="hook-tag {tag_cls}">{sub_icon} {sub_lbl} Tertinggi</span>
+                            <div class="hook-val" style="font-size: 22px; color: #0f172a;">{hi_g}</div>
+                            <div class="hook-title" style="color: {accent_hex}; font-size: 16px;">{hi_v:.1f} <span style="font-size:12px;color:#64748b;">/42 ({hi_sev})</span></div>
+                            <div class="hook-text">{comp_text} ({hi_n} responden {hi_g}).</div>
+                        </div>
+                        """, unsafe_allow_html=True)
+                    else:
+                        st.markdown(f"""
+                        <div style="min-height: 148px; margin-bottom: 8px;">
+                            <span class="hook-tag {tag_cls}">{sub_icon} {sub_lbl} Tertinggi</span>
+                            <div class="hook-val" style="font-size: 20px;">-</div>
+                            <div class="hook-text">Belum ada data jenis kelamin.</div>
+                        </div>
+                        """, unsafe_allow_html=True)
+                else:
+                    st.markdown(f"""
+                    <div style="min-height: 148px; margin-bottom: 8px;">
+                        <span class="hook-tag {tag_cls}">{sub_icon} {sub_lbl} Tertinggi</span>
+                        <div class="hook-val" style="font-size: 20px;">-</div>
+                        <div class="hook-text">Kolom jenis kelamin tidak tersedia.</div>
+                    </div>
+                    """, unsafe_allow_html=True)
+
+                if st.button("🔍 Analisis Detail", key=f"btn_dass_gender_detail_{sub_lbl}", use_container_width=True):
+                    dialog_dass42_gender_detail(sub_lbl, df_f)
+
+    st.markdown("<div style='height: 16px;'></div>", unsafe_allow_html=True)
+
+    # CARD 2: SKOR MASING-MASING ELEMEN (DEPRESI, KECEMASAN, STRESS) PER BIDANG KERJA
+    st.markdown("#### 🏢 Nilai Masing-Masing Elemen DASS-42 per Bidang Kerja")
+    st.caption("Ringkasan rata-rata skor Depresi, Kecemasan, dan Stress (skala 0–42) dari setiap bidang kerja dalam bentuk kartu.")
+
+    avail_bidang_d = [b for b in BIDANG_OPTIONS if "Bidang" in df_f.columns and b in df_f["Bidang"].dropna().unique()]
+    extra_bidang_d = [b for b in df_f["Bidang"].dropna().unique() if b not in avail_bidang_d] if "Bidang" in df_f.columns else []
+    ordered_bidang_d = avail_bidang_d + extra_bidang_d
+
+    col_ecard = st.columns(3)
+    for idx_ec, (sub_lbl, sub_icon, tag_cls, accent_hex) in enumerate(sub_style_meta):
+        score_col = DASS42_SUBSCALE_COLUMNS[sub_lbl]
+        with col_ecard[idx_ec]:
+            with st.container(border=True):
+                st.markdown(f"""
+                <div style="margin-bottom: 10px; padding-bottom: 8px; border-bottom: 1.5px solid #f1f5f9;">
+                    <span class="hook-tag {tag_cls}" style="margin-bottom: 4px;">{sub_icon} Elemen {sub_lbl}</span>
+                    <div style="font-size: 15px; font-weight: 700; color: #0f172a;">Skor {sub_lbl} per Bidang (0–42)</div>
+                </div>
+                """, unsafe_allow_html=True)
+
+                if ordered_bidang_d and score_col in df_f.columns:
+                    rows_html_b = ""
+                    for b_name in ordered_bidang_d:
+                        bdf = df_f[df_f["Bidang"] == b_name]
+                        b_avg = round(float(pd.to_numeric(bdf[score_col], errors="coerce").mean()), 1) if not bdf.empty else 0.0
+                        b_sev = get_dass42_severity(sub_lbl, b_avg)
+                        b_sev_col = sev_color_map.get(b_sev, "#64748b")
+                        b_dot_col = BIDANG_COLOR_MAP.get(b_name, accent_hex)
+                        pct_bar = min(max((b_avg / 42.0) * 100.0, 0.0), 100.0)
+                        rows_html_b += f"""
+                        <div style="margin-bottom: 11px;">
+                            <div style="display: flex; justify-content: space-between; align-items: center; font-size: 12.5px; margin-bottom: 4px;">
+                                <span style="font-weight: 600; color: #1e293b;">
+                                    <span style="display:inline-block; width:8px; height:8px; border-radius:50%; background:{b_dot_col}; margin-right:6px;"></span>{b_name}
+                                </span>
+                                <span style="font-weight: 700; color: #0f172a;">
+                                    {b_avg:.1f} <span style="font-size:10.5px; font-weight:700; color:{b_sev_col}; background:{b_sev_col}18; padding:1px 6px; border-radius:10px; margin-left:3px;">{b_sev}</span>
+                                </span>
+                            </div>
+                            <div style="width: 100%; background: #f1f5f9; border-radius: 6px; height: 7px; overflow: hidden;">
+                                <div style="width: {pct_bar:.1f}%; background: {b_dot_col}; height: 100%; border-radius: 6px;"></div>
+                            </div>
+                        </div>
+                        """
+                    st.markdown(rows_html_b, unsafe_allow_html=True)
+                else:
+                    st.info("Belum ada data bidang untuk elemen ini.")
 
     st.markdown("<div style='height: 16px;'></div>", unsafe_allow_html=True)
 
@@ -1455,32 +1670,56 @@ if menu == "📝 Form Survei":
         st.markdown("<p style='color:#64748b; font-size:14px; margin-top:-6px;'>Mohon membaca penjelasan dan ketentuan survei berikut sebelum memulai pengisian.</p>", unsafe_allow_html=True)
 
         with st.container(border=True):
-            st.markdown("""
-            #### **Yth. Bapak/Ibu Pegawai,**
+            if selected_q == "psikososial":
+                st.markdown("""
+                    ### Lembar Persetujuan Responden (Informed Consent)
+                    *Kuesioner Pengukuran Faktor Psikososial*
 
-            Kegiatan ini merupakan bagian dari upaya identifikasi dan deteksi dini faktor psikososial serta kondisi stres kerja di lingkungan Direktorat Pengujian, Promosi, dan Pengendalian Keselamatan dan Kesehatan Kerja.
+                    *Yth. Bapak/Ibu Pegawai,*
 
-            Pengisian kuesioner ini bertujuan memperoleh gambaran mengenai kondisi faktor psikososial dan stres kerja di unit kerja. Hasil screening akan digunakan sebagai bahan evaluasi dan pemetaan kondisi psikososial pegawai, serta sebagai dasar pertimbangan dalam menyusun upaya peningkatan kesejahteraan psikologis dan lingkungan kerja yang lebih sehat.
+                    Kegiatan ini merupakan bagian dari upaya peningkatan dan deteksi dini kesehatan psikologis dan mental di lingkungan unit kerja. Hasil screening akan digunakan secara agregat untuk melihat kondisi umum pegawai, bukan untuk menilai kinerja individu. 
+                    
+                    Data yang Anda berikan bersifat rahasia dan anonim. Tidak ada jawaban yang akan dikaitkan dengan identitas pribadi. Partisipasi Anda bersifat sukarela dan Anda dapat menghentikan pengisian kapan saja tanpa konsekuensi apa pun.
+                """)
 
-            Partisipasi Bapak/Ibu bersifat sukarela. Seluruh informasi dan jawaban yang diberikan akan dijaga kerahasiaannya dan digunakan hanya untuk kepentingan screening serta evaluasi program. Hasil pengukuran akan disajikan secara agregat (kelompok) dan tidak digunakan untuk menilai kinerja individu maupun menetapkan diagnosis klinis atau psikologis.
+                st.divider()
 
-            Bapak/Ibu berhak untuk tidak melanjutkan atau menghentikan pengisian kuesioner kapan saja tanpa konsekuensi apa pun.
+                st.markdown("#### **Pernyataan Persetujuan:**")
+                consent_check = st.checkbox(
+                    "Saya telah membaca dan memahami penjelasan di atas.",
+                    key="consent_agreement_checkbox"
+                )
+                consent_check2 = st.checkbox(
+                    "Saya bersedia berpartisipasi secara sukarela dalam kegiatan screening faktor psikososial dan stres kerja ini.",
+                    key="consent_agreement_checkbox_2"
+                )
+            
+            else:
+                st.markdown("""
+                    ### Lembar Persetujuan Responden (Informed Consent)
+                    *Kuesioner Pengukuran Faktor Psikososial*
 
-            Dengan melanjutkan pengisian kuesioner ini, Bapak/Ibu menyatakan telah membaca, memahami, dan menyetujui ketentuan partisipasi dalam kegiatan screening ini.
+                    *Yth. Bapak/Ibu Pegawai,*
 
-            """)
+                    Kegiatan ini bertujuan untuk memperoleh gambaran mengenai kondisi faktor psikososial di lingkungan kerja Direktorat Pengujian, Promosi, dan Pengendalian Keselamatan dan Kesehatan Kerja. Hasil pengukuran akan digunakan sebagai bahan evaluasi dan pemetaan untuk mendukung terciptanya lingkungan kerja yang lebih sehat dan suportif.
 
-            st.divider()
+                    Seluruh jawaban dan informasi yang diberikan akan dijaga kerahasiaannya serta hanya digunakan untuk kepentingan kegiatan ini. Hasil akan disajikan secara agregat (kelompok), bukan untuk mengidentifikasi atau menilai kondisi individu, kinerja, maupun status kepegawaian.
 
-            st.markdown("#### **Pernyataan Persetujuan:**")
-            consent_check = st.checkbox(
-                "Saya telah membaca dan memahami penjelasan di atas.",
-                key="consent_agreement_checkbox"
-            )
-            consent_check2 = st.checkbox(
-                "Saya bersedia berpartisipasi secara sukarela dalam kegiatan screening faktor psikososial dan stres kerja ini.",
-                key="consent_agreement_checkbox_2"
-            )
+                    Partisipasi Bapak/Ibu bersifat sukarela. Bapak/Ibu berhak untuk tidak melanjutkan atau menghentikan pengisian kapan saja tanpa konsekuensi apa pun.
+
+                    Dengan melanjutkan pengisian kuesioner, Bapak/Ibu menyatakan telah membaca, memahami, dan menyetujui ketentuan partisipasi dalam kegiatan ini.
+                """)
+
+                st.divider()
+                st.markdown("#### **Pernyataan Persetujuan:**")
+                consent_check = st.checkbox(
+                    "Saya telah membaca dan memahami penjelasan di atas.",
+                    key="consent_agreement_checkbox"
+                )
+                consent_check2 = st.checkbox(
+                    "Saya bersedia berpartisipasi secara sukarela dalam kegiatan screening faktor psikososial dan stres kerja ini.",
+                    key="consent_agreement_checkbox_2"
+                )
 
         st.markdown("<div style='height: 12px;'></div>", unsafe_allow_html=True)
         col_c0, col_c1, col_c2 = st.columns([1, 2, 1])
