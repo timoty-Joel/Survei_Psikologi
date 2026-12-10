@@ -30,7 +30,9 @@ from scoring_map import (
     DASS42_QUESTIONS,
     DASS42_SUBSCALE_COLUMNS,
     DASS42_SEVERITY_ORDER,
-    get_dass42_severity
+    get_dass42_severity,
+    MBTI_SECTIONS,
+    MBTI_DIMENSION_NOTES
 )
 
 from data_manager import (
@@ -45,7 +47,8 @@ from data_manager import (
     save_survey_config,
     reset_survey_config,
     load_dass42_data,
-    save_dass42_response
+    save_dass42_response,
+    save_mbti_response
 )
 
 # Muat konfigurasi survei dinamis (pertanyaan, judul dimensi, dan sub-dimensi)
@@ -358,6 +361,9 @@ if "answers" not in st.session_state:
 
 if "answers_dass42" not in st.session_state:
     st.session_state["answers_dass42"] = {}
+
+if "answers_mbti" not in st.session_state:
+    st.session_state["answers_mbti"] = {}
 
 if "submission_result" not in st.session_state:
     st.session_state["submission_result"] = None
@@ -1669,33 +1675,40 @@ if menu == "📝 Form Survei":
             <p>Kuesioner Depression Anxiety Stress Scales (DASS-42) untuk memperoleh gambaran awal kondisi kesehatan mental pegawai melalui pengukuran gejala depresi, kecemasan, dan stres.</p>
         </div>
         """, unsafe_allow_html=True)
+    elif selected_q == "mbti":
+        st.markdown("""
+        <div class="hero-banner" style="background: linear-gradient(135deg, #0f172a 0%, #4c1d95 50%, #0284c7 100%);">
+            <h1>🧩 Kuesioner MBTI (Myers-Briggs Type Indicator)</h1>
+            <p>Pemetaan preferensi kepribadian berdasarkan 4 dimensi (E/I, S/N, T/F, J/P) untuk mengenali gaya komunikasi, pengambilan keputusan, dan pola kerja Anda.</p>
+        </div>
+        """, unsafe_allow_html=True)
     else:
         st.markdown("""
         <div class="hero-banner">
             <h1>📋 Formulir Pengukuran Faktor Psikososial</h1>
-            <p>Kuesioner untuk mengidentifikasi dan memetakan kondisi fkator psikososial di lingkungan kerja sebagai bahan evaluasi dan upaya peningkatan kualitas lingkungan kerja.</p>
+            <p>Kuesioner untuk mengidentifikasi dan memetakan kondisi faktor psikososial di lingkungan kerja sebagai bahan evaluasi dan upaya peningkatan kualitas lingkungan kerja.</p>
         </div>
         """, unsafe_allow_html=True)
 
     curr_step = st.session_state["step"]
 
     # -------------------------------------------------------------
-    # HALAMAN AWAL: PILIHAN 2 CARD KUESIONER (SEBELUM INFORMED CONSENT)
+    # HALAMAN AWAL: PILIHAN 3 CARD KUESIONER (SEBELUM INFORMED CONSENT)
     # -------------------------------------------------------------
     if selected_q is None:
         st.markdown("### 🗂️ Pilih Kuesioner yang Akan Diisi")
         st.markdown("<p style='color:#64748b; font-size:14px; margin-top:-6px;'>Silakan pilih salah satu kuesioner di bawah ini untuk memulai pengisian.</p>", unsafe_allow_html=True)
 
-        col_card1, col_card2 = st.columns(2)
+        col_card1, col_card2, col_card3 = st.columns(3)
 
         with col_card1:
             with st.container(border=True):
                 st.markdown(f"""
-                <div style="min-height: 220px; padding: 6px 4px;">
+                <div style="min-height: 245px; padding: 6px 4px;">
                     <span class="hook-tag hook-tag-blue">Kuesioner 1</span>
-                    <h3 style="margin: 6px 0 8px 0; color: #0f172a; font-size: 21px;">🧠 Survei Faktor Psikososial</h3>
-                    <p style="color: #475569; font-size: 13.5px; line-height: 1.6; margin-bottom: 12px;">
-                        Survei ini bertujuann untuk memperoleh gambaran mengenai kondisi psikososial di lingkugan kerja, meliputi tuntutan pekerjaan, organisasi kerja, hubungan interpersonal, kepemimpinan dukungan sosial serta kondisi individu dalam pekerjaan.
+                    <h3 style="margin: 6px 0 8px 0; color: #0f172a; font-size: 20px;">🧠 Survei Faktor Psikososial</h3>
+                    <p style="color: #475569; font-size: 13px; line-height: 1.6; margin-bottom: 12px;">
+                        Survei ini bertujuan untuk memperoleh gambaran mengenai kondisi psikososial di lingkungan kerja, meliputi tuntutan pekerjaan, organisasi kerja, hubungan interpersonal, kepemimpinan, dukungan sosial, serta kondisi individu dalam pekerjaan.
                     </p>
                     <div style="font-size: 12px; color: #64748b;">
                         • Skala Penilaian: <b>0 – 100</b><br>
@@ -1712,11 +1725,11 @@ if menu == "📝 Form Survei":
         with col_card2:
             with st.container(border=True):
                 st.markdown("""
-                <div style="min-height: 220px; padding: 6px 4px;">
+                <div style="min-height: 245px; padding: 6px 4px;">
                     <span class="hook-tag hook-tag-purple">Kuesioner 2</span>
-                    <h3 style="margin: 6px 0 8px 0; color: #0f172a; font-size: 21px;">🌿 Kuesioner DASS - 42</h3>
-                    <p style="color: #475569; font-size: 13.5px; line-height: 1.6; margin-bottom: 12px;">
-                        Kuesioner ini bertujuan untuk memperoleh gambaran mengenai kondisi kesehatan mental melalui pengenalan gejala emosional yang berkaitan dengan suasana perasaan, kecemasan, dan ketegangan. Hasil dari pengisian digunakan sebagai bagian dari proses screening, bukan untukmenetapkan diagnosis.
+                    <h3 style="margin: 6px 0 8px 0; color: #0f172a; font-size: 20px;">🌿 Kuesioner DASS - 42</h3>
+                    <p style="color: #475569; font-size: 13px; line-height: 1.6; margin-bottom: 12px;">
+                        Kuesioner ini bertujuan untuk memperoleh gambaran mengenai kondisi kesehatan mental melalui pengenalan gejala emosional yang berkaitan dengan suasana perasaan, kecemasan, dan ketegangan. Hasil digunakan untuk proses screening, bukan menetapkan diagnosis.
                     </p>
                     <div style="font-size: 12px; color: #64748b;">
                         • Skala Penilaian: <b>0 – 3</b> (Skor 0–42 per subskala)<br>
@@ -1730,11 +1743,37 @@ if menu == "📝 Form Survei":
                     st.session_state["step"] = 0
                     st.rerun()
 
+        with col_card3:
+            with st.container(border=True):
+                st.markdown("""
+                <div style="min-height: 245px; padding: 6px 4px;">
+                    <span class="hook-tag hook-tag-green">Kuesioner 3</span>
+                    <h3 style="margin: 6px 0 8px 0; color: #0f172a; font-size: 20px;">🧩 Kuesioner MBTI</h3>
+                    <p style="color: #475569; font-size: 13px; line-height: 1.6; margin-bottom: 12px;">
+                        <b>Myers-Briggs Type Indicator (MBTI)</b> terdiri dari <b>20 pasang pernyataan</b> (A–B, C–D, E–F, G–H) untuk mengenali kecenderungan tipe kepribadian Anda (E/I, S/N, T/F, J/P) secara langsung setelah pengisian.
+                    </p>
+                    <div style="font-size: 12px; color: #64748b;">
+                        • Format: <b>20 Pasang Pernyataan (4 Dimensi)</b><br>
+                        • Estimasi Waktu: <b>3 – 5 menit</b>
+                    </div>
+                </div>
+                """, unsafe_allow_html=True)
+                if st.button("Mulai Kuesioner MBTI ➡️", type="primary", use_container_width=True, key="btn_pick_mbti"):
+                    st.session_state["selected_questionnaire"] = "mbti"
+                    st.session_state["consent_given"] = False
+                    st.session_state["step"] = 0
+                    st.rerun()
+
     # -------------------------------------------------------------
     # TAHAP 0: INFORMED CONSENT (LEMBAR PERSETUJUAN RESPONDEN)
     # -------------------------------------------------------------
     elif not st.session_state.get("consent_given", False):
-        q_label = "Survei Faktor Psikososial" if selected_q == "psikososial" else "Kuesioner DASS-42"
+        q_label_map = {
+            "psikososial": "Survei Faktor Psikososial",
+            "dass42": "Kuesioner DASS-42",
+            "mbti": "Kuesioner MBTI"
+        }
+        q_label = q_label_map.get(selected_q, "Survei")
         st.markdown(f"### 📑 Lembar Persetujuan Responden (Informed Consent) — {q_label}")
         st.markdown("<p style='color:#64748b; font-size:14px; margin-top:-6px;'>Mohon membaca penjelasan dan ketentuan survei berikut sebelum memulai pengisian.</p>", unsafe_allow_html=True)
 
@@ -1755,19 +1794,17 @@ if menu == "📝 Form Survei":
                     Dengan melanjutkan pengisian kuesioner, Bapak/Ibu menyatakan telah membaca, memahami, dan menyetujui ketentuan partisipasi dalam kegiatan ini.
 
                 """)
+            elif selected_q == "mbti":
+                st.markdown("""
+                    ### Lembar Persetujuan Responden (Informed Consent)
+                    *Kuesioner MBTI (Myers-Briggs Type Indicator)*
 
-                st.divider()
+                    *Yth. Bapak/Ibu Pegawai,*
 
-                st.markdown("#### **Pernyataan Persetujuan:**")
-                consent_check = st.checkbox(
-                    "Saya telah membaca dan memahami penjelasan di atas.",
-                    key="consent_agreement_checkbox"
-                )
-                consent_check2 = st.checkbox(
-                    "Saya bersedia berpartisipasi secara sukarela dalam kegiatan screening faktor psikososial dan stres kerja ini.",
-                    key="consent_agreement_checkbox_2"
-                )
-            
+                    Kuesioner ini bertujuan membantu Anda mengenali kecenderungan tipe kepribadian berdasarkan empat dimensi utama (Extraversion/Introversion, Sensing/Intuition, Thinking/Feeling, dan Judging/Perceiving). Tidak ada pilihan jawaban yang benar atau salah.
+
+                    Data yang Anda berikan bersifat rahasia dan tidak digunakan untuk penilaian kinerja individu. Partisipasi Anda bersifat sukarela dan Anda dapat menghentikan pengisian kapan saja tanpa konsekuensi apa pun.
+                """)
             else:
                 st.markdown("""
                     ### Lembar Persetujuan Responden (Informed Consent)
@@ -1781,16 +1818,16 @@ if menu == "📝 Form Survei":
 
                 """)
 
-                st.divider()
-                st.markdown("#### **Pernyataan Persetujuan:**")
-                consent_check = st.checkbox(
-                    "Saya telah membaca dan memahami penjelasan di atas.",
-                    key="consent_agreement_checkbox"
-                )
-                consent_check2 = st.checkbox(
-                    "Saya bersedia berpartisipasi secara sukarela dalam kegiatan screening faktor psikososial dan stres kerja ini.",
-                    key="consent_agreement_checkbox_2"
-                )
+            st.divider()
+            st.markdown("#### **Pernyataan Persetujuan:**")
+            consent_check = st.checkbox(
+                "Saya telah membaca dan memahami penjelasan di atas.",
+                key="consent_agreement_checkbox"
+            )
+            consent_check2 = st.checkbox(
+                "Saya bersedia berpartisipasi secara sukarela dalam pengisian kuesioner ini.",
+                key="consent_agreement_checkbox_2"
+            )
 
         st.markdown("<div style='height: 12px;'></div>", unsafe_allow_html=True)
         col_c0, col_c1, col_c2 = st.columns([1, 2, 1])
@@ -1813,10 +1850,10 @@ if menu == "📝 Form Survei":
                 st.info("Anda memilih untuk tidak melanjutkan. Terima kasih banyak atas waktu dan perhatian Anda. Anda dapat menutup tab peramban ini.")
 
     # -------------------------------------------------------------
-    # STEP 0: PENGISIAN DATA DIRI & BIDANG (BERLAKU UNTUK KEDUA KUESIONER)
+    # STEP 0: PENGISIAN DATA DIRI & BIDANG (BERLAKU UNTUK KETIGA KUESIONER)
     # -------------------------------------------------------------
     elif curr_step == 0:
-        step_total_lbl = "Langkah 1 dari 3" if selected_q == "dass42" else "Langkah 1 dari 10"
+        step_total_lbl = "Langkah 1 dari 3" if selected_q in ("dass42", "mbti") else "Langkah 1 dari 10"
         st.markdown(f"### 👤 {step_total_lbl}: Pengisian Data Diri & Asal Bidang")
         st.info("ℹ️ **Seluruh kolom isian bertanda bintang (*) wajib diisi**. Untuk identitas nama, Anda dapat menggunakan nama lengkap, inisial, atau nama samaran jika ingin menjaga kerahasiaan.")
 
@@ -2195,6 +2232,231 @@ if menu == "📝 Form Survei":
                     st.rerun()
             else:
                 st.caption("🔒 *Hasil rekapitulasi data agregat dan analisis statistik hanya dapat diakses oleh Administrator.*")
+
+    # -------------------------------------------------------------
+    # ALUR KUESIONER 3: MBTI (STEP 1: 20 PASANG, STEP 2: TINJAU, STEP 3: REPORT HASIL)
+    # -------------------------------------------------------------
+    elif selected_q == "mbti" and curr_step == 1:
+        st.progress(50, text="Langkah 2 dari 3: Pengisian 20 Pasang Pernyataan MBTI (50% Selesai)")
+
+        with st.container(border=True):
+            st.markdown("#### 📌 Petunjuk Pengisian MBTI:")
+            st.markdown("""
+            Pada lembar berikut terdapat **dua pernyataan untuk setiap baris**. Pilihlah antara **Pernyataan A atau B**, **C atau D**, **E atau F**, serta **G atau H** dari masing-masing baris yang **paling menggambarkan diri Anda**.
+
+            Isilah pilihan jawaban yang paling sesuai dengan diri Anda. **Tidak ada pilihan jawaban benar atau salah** dari tiap pilihan jawaban yang Anda pilih.
+            """)
+
+        all_mbti_items = [item for sec in MBTI_SECTIONS for item in sec["items"]]
+        answered_mbti_cnt = sum(
+            1 for item in all_mbti_items
+            if st.session_state["answers_mbti"].get(item["id"]) is not None and str(st.session_state["answers_mbti"].get(item["id"])).strip() != ""
+        )
+        st.markdown(f"### 🧩 Pernyataan MBTI ({answered_mbti_cnt} dari {len(all_mbti_items)} telah dijawab)")
+        st.divider()
+
+        for sec in MBTI_SECTIONS:
+            st.markdown(f"""
+            <div style="background: linear-gradient(135deg, #f5f3ff 0%, #e0f2fe 100%); border-left: 4px solid #4c1d95; padding: 12px 18px; border-radius: 8px; margin: 18px 0 12px 0;">
+                <div style="font-size: 11px; font-weight: 700; color: #4c1d95; text-transform: uppercase; letter-spacing: 0.5px;">🧩 {sec['title']}</div>
+                <div style="font-size: 13.5px; color: #334155; margin-top: 2px;">Pilih salah satu pernyataan (<b>{sec['left_label']}</b> atau <b>{sec['right_label']}</b>) pada setiap baris.</div>
+            </div>
+            """, unsafe_allow_html=True)
+
+            for item in sec["items"]:
+                qid = item["id"]
+                q_no = item["no"]
+                opt_left = f"{sec['left_label']}: {item['left_text']}"
+                opt_right = f"{sec['right_label']}: {item['right_text']}"
+                radio_opts = [opt_left, opt_right]
+                code_map = {opt_left: sec["left_code"], opt_right: sec["right_code"]}
+                rev_map = {sec["left_code"]: opt_left, sec["right_code"]: opt_right}
+
+                val_in_state = st.session_state.get(f"q_mbti_{qid}")
+                if val_in_state in code_map:
+                    st.session_state["answers_mbti"][qid] = code_map[val_in_state]
+                    saved_code = code_map[val_in_state]
+                else:
+                    saved_code = st.session_state["answers_mbti"].get(qid, None)
+
+                is_answered = saved_code in (sec["left_code"], sec["right_code"])
+                card_class = "question-card answered" if is_answered else "question-card"
+                status_badge = (
+                    '<span class="status-badge-answered">✓ Sudah Dijawab</span>'
+                    if is_answered
+                    else '<span class="status-badge-unanswered">⏳ Belum Dijawab</span>'
+                )
+
+                with st.container():
+                    st.markdown(f"""
+                    <div class="{card_class}">
+                        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px;">
+                            <div>
+                                <span class="question-id-badge">{sec['key']}-{q_no}</span>
+                                <span style="font-size: 11.5px; color: #64748b; font-weight: 600; margin-left: 6px;">• {sec['left_label']} vs {sec['right_label']}</span>
+                            </div>
+                            {status_badge}
+                        </div>
+                        <div class="question-text">Baris {q_no}: Pilih pernyataan yang paling menggambarkan diri Anda <span style="color:#ef4444;">*</span></div>
+                    </div>
+                    """, unsafe_allow_html=True)
+
+                    cur_idx = radio_opts.index(rev_map[saved_code]) if saved_code in rev_map else None
+                    sel_ans = st.radio(
+                        f"Pilihan Baris {q_no}: *",
+                        options=radio_opts,
+                        index=cur_idx,
+                        key=f"q_mbti_{qid}",
+                        label_visibility="collapsed"
+                    )
+                    if sel_ans in code_map:
+                        st.session_state["answers_mbti"][qid] = code_map[sel_ans]
+                    else:
+                        st.session_state["answers_mbti"].pop(qid, None)
+
+                st.markdown("<div style='height: 6px;'></div>", unsafe_allow_html=True)
+
+        st.divider()
+        col_mp, col_mn = st.columns([1, 1])
+        with col_mp:
+            if st.button("⬅️ Kembali ke Data Diri", use_container_width=True, key="btn_mbti_back_bio"):
+                st.session_state["step"] = 0
+                st.rerun()
+        with col_mn:
+            if st.button("Tinjau & Kirim ➡️", type="primary", use_container_width=True, key="btn_mbti_to_review"):
+                missing_m = [
+                    f"{sec['key']}-{item['no']}"
+                    for sec in MBTI_SECTIONS
+                    for item in sec["items"]
+                    if item["id"] not in st.session_state["answers_mbti"]
+                    or str(st.session_state["answers_mbti"][item["id"]]).strip() == ""
+                ]
+                if missing_m:
+                    miss_str = ", ".join(missing_m[:6])
+                    if len(missing_m) > 6:
+                        miss_str += f" dan {len(missing_m) - 6} baris lainnya"
+                    st.warning(f"⚠️ Masih ada **{len(missing_m)} baris pernyataan** MBTI yang belum dijawab ({miss_str}). Seluruh 20 baris wajib diisi.")
+                else:
+                    st.session_state["step"] = 2
+                    st.rerun()
+
+    elif selected_q == "mbti" and curr_step == 2:
+        st.markdown("### 📋 Langkah 3 dari 3: Tinjau dan Kirim Jawaban MBTI")
+        st.info("Seluruh 20 pasang pernyataan MBTI telah diisi. Silakan periksa ringkasan biodata sebelum mengirim dan melihat hasil tipe kepribadian Anda.")
+
+        col1, col2 = st.columns([1, 1])
+        with col1:
+            with st.container(border=True):
+                st.markdown("#### 👤 Ringkasan Biodata")
+                st.write(f"**Asal Bidang:** `{st.session_state['biodata']['bidang']}`")
+                st.write(f"**Nama / Inisial:** {st.session_state['biodata']['nama']}")
+                st.write(f"**Jenis Kelamin:** {st.session_state['biodata']['gender']}")
+                st.write(f"**Rentang Usia:** {st.session_state['biodata']['usia']}")
+                st.write(f"**Masa Kerja:** {st.session_state['biodata']['masa_kerja']}")
+                st.write(f"**Posisi / Jabatan:** {st.session_state['biodata']['jabatan']}")
+                st.write(f"**Riwayat Penyakit:** {st.session_state['biodata']['riwayat_penyakit']}" + (f" ({st.session_state['biodata']['nama_penyakit']})" if st.session_state['biodata']['riwayat_penyakit'] == 'Ya' else ""))
+                st.write(f"**BB / TB:** {st.session_state['biodata']['berat_badan']} kg / {st.session_state['biodata']['tinggi_badan']} cm")
+                st.write(f"**Status Pernikahan:** {st.session_state['biodata']['status_perkawinan']}")
+
+        with col2:
+            with st.container(border=True):
+                st.markdown("#### 📊 Kelengkapan Pengisian MBTI")
+                answered_m = len(st.session_state["answers_mbti"])
+                st.metric("Pasang Pernyataan MBTI", f"{answered_m} / 20", "100% Lengkap")
+                st.caption("Setelah dikirim, hasil tipe kepribadian MBTI Anda akan langsung ditampilkan beserta penjelasannya dan disimpan ke spreadsheet.")
+
+        st.markdown("<div style='height: 16px;'></div>", unsafe_allow_html=True)
+        col_mb, col_ms = st.columns([1, 2])
+        with col_mb:
+            if st.button("⬅️ Kembali Periksa Jawaban MBTI", use_container_width=True, key="btn_mbti_back_q"):
+                st.session_state["step"] = 1
+                st.rerun()
+        with col_ms:
+            if st.button("🚀 Kirim & Lihat Hasil MBTI", type="primary", use_container_width=True, key="btn_mbti_submit"):
+                all_m_ids = [item["id"] for sec in MBTI_SECTIONS for item in sec["items"]]
+                missing_m = [qid for qid in all_m_ids if qid not in st.session_state["answers_mbti"] or not str(st.session_state["answers_mbti"][qid]).strip()]
+                if missing_m:
+                    st.error("⚠️ Terdapat pernyataan MBTI yang belum terisi lengkap. Mohon periksa kembali.")
+                else:
+                    with st.spinner("Menghitung tipe MBTI dan menyimpan ke spreadsheet..."):
+                        res = save_mbti_response(st.session_state["biodata"], st.session_state["answers_mbti"])
+                        st.session_state["submission_result"] = res
+                        st.session_state["step"] = 3
+                        st.rerun()
+
+    elif selected_q == "mbti" and curr_step == 3:
+        res = st.session_state.get("submission_result") or {}
+        st.balloons()
+
+        mbti_type = res.get("mbti_type", "----")
+        counts = res.get("counts", {"E": 0, "I": 0, "S": 0, "N": 0, "T": 0, "F": 0, "J": 0, "P": 0})
+        id_resp = res.get("id_responden", "-")
+        waktu_sekarang = datetime.now().strftime("%d %B %Y, %H:%M WIB")
+        bidang_user = st.session_state.get("biodata", {}).get("bidang", "-")
+        nama_user = st.session_state.get("biodata", {}).get("nama", "-")
+        storage_info = "Tersinkronisasi ke Google Spreadsheet (Data_MBTI) & Database Lokal" if res.get("gsheet_saved") else "Tersimpan di Database Lokal Sistem (data_mbti.csv)"
+
+        # Banner Report Hasil MBTI
+        st.markdown(f"""
+        <div style="background: linear-gradient(135deg, #4c1d95 0%, #2563eb 55%, #0d9488 100%); padding: 36px 28px; border-radius: 16px; color: white; text-align: center; margin-bottom: 24px; box-shadow: 0 8px 24px rgba(76, 29, 149, 0.25);">
+            <div style="font-size: 14px; text-transform: uppercase; letter-spacing: 2px; color: #ddd6fe; font-weight: 700; margin-bottom: 8px;">🧩 Report Hasil Kuesioner MBTI</div>
+            <div style="font-size: 56px; font-weight: 800; letter-spacing: 10px; color: #ffffff; margin: 6px 0;">{mbti_type}</div>
+            <p style="color: #e0f2fe; font-size: 15px; margin: 8px auto 0 auto; max-width: 660px;">
+                Terima kasih <b>{nama_user}</b>! Jawaban kuesioner MBTI Anda telah berhasil direkam dan disimpan ke sistem.
+            </p>
+        </div>
+        """, unsafe_allow_html=True)
+
+        # Ringkasan 4 Dimensi (Skor per Kutub)
+        col_m1, col_m2, col_m3, col_m4 = st.columns(4)
+        dim_cards = [
+            (col_m1, "E", "I", "Sumber Energi", "#3b82f6"),
+            (col_m2, "S", "N", "Menerima Informasi", "#10b981"),
+            (col_m3, "T", "F", "Mengambil Keputusan", "#f59e0b"),
+            (col_m4, "J", "P", "Mengatur Kehidupan", "#8b5cf6"),
+        ]
+        for col_c, l_c, r_c, dim_lbl, col_hex in dim_cards:
+            l_val = counts.get(l_c, 0)
+            r_val = counts.get(r_c, 0)
+            win = l_c if l_val >= r_val else r_c
+            with col_c:
+                st.markdown(f"""
+                <div class="metric-card" style="border-top: 4px solid {col_hex}; text-align: center;">
+                    <div class="metric-title">{dim_lbl}</div>
+                    <div class="metric-value" style="color: {col_hex}; font-size: 32px;">{win}</div>
+                    <div class="metric-subtitle"><b>{l_c}</b>: {l_val}/5 &nbsp;|&nbsp; <b>{r_c}</b>: {r_val}/5</div>
+                </div>
+                """, unsafe_allow_html=True)
+
+        st.markdown("<div style='height: 16px;'></div>", unsafe_allow_html=True)
+
+        # Note Penjelasan 4 Dimensi MBTI (Sesuai teks yang diminta user)
+        with st.container(border=True):
+            st.markdown("#### 📝 Catatan & Penjelasan Hasil Tipe MBTI Anda")
+            for note_item in MBTI_DIMENSION_NOTES:
+                p_left, p_right = note_item["pair"]
+                win_letter = p_left if counts.get(p_left, 0) >= counts.get(p_right, 0) else p_right
+                left_style = "background:#eff6ff; border-left:4px solid #2563eb; padding:8px 12px; border-radius:6px; font-weight:600; color:#0f172a;" if win_letter == p_left else "padding:4px 12px; color:#64748b;"
+                right_style = "background:#eff6ff; border-left:4px solid #2563eb; padding:8px 12px; border-radius:6px; font-weight:600; color:#0f172a;" if win_letter == p_right else "padding:4px 12px; color:#64748b;"
+                left_badge = " ✅ *(Kecenderungan Anda)*" if win_letter == p_left else ""
+                right_badge = " ✅ *(Kecenderungan Anda)*" if win_letter == p_right else ""
+
+                st.markdown(f"**{note_item['title']}**")
+                st.markdown(f"<div style='{left_style} margin-bottom:4px;'>- <b>{p_left}</b>: {note_item[p_left]}{left_badge}</div>", unsafe_allow_html=True)
+                st.markdown(f"<div style='{right_style} margin-bottom:12px;'>- <b>{p_right}</b>: {note_item[p_right]}{right_badge}</div>", unsafe_allow_html=True)
+
+            st.divider()
+            st.caption(f"🏷️ ID Responden: `{id_resp}` | 🏢 Bidang: `{bidang_user}` | 🕒 Waktu: `{waktu_sekarang}`")
+            st.caption(f"Status Penyimpanan: {storage_info}")
+
+        st.markdown("<div style='height: 18px;'></div>", unsafe_allow_html=True)
+        if st.button("📝 Kembali ke Pilihan Kuesioner / Responden Baru", use_container_width=True, type="primary", key="btn_mbti_new"):
+            st.session_state["selected_questionnaire"] = None
+            st.session_state["consent_given"] = False
+            st.session_state["step"] = 0
+            st.session_state["answers_mbti"] = {}
+            st.session_state["submission_result"] = None
+            st.rerun()
 
     # -------------------------------------------------------------
     # STEP 1 s/d 8: PENGISIAN 8 KATEGORI SURVEI (KUESIONER 1: PSIKOSOSIAL)

@@ -28,12 +28,16 @@ from scoring_map import (
     DASS42_QUESTIONS,
     DASS42_SUBSCALE_COLUMNS,
     calculate_dass42_scores,
-    compute_dass42_for_df
+    compute_dass42_for_df,
+    MBTI_SECTIONS,
+    calculate_mbti_scores
 )
 
 LOCAL_DATA_FILE = "data_survei.csv"
 LOCAL_DASS42_FILE = "data_dass42.csv"
 GSHEET_DASS42_WORKSHEET = "Data_DASS42"
+LOCAL_MBTI_FILE = "data_mbti.csv"
+GSHEET_MBTI_WORKSHEET = "Data_MBTI"
 SURVEY_CONFIG_FILE = "survey_config.json"
 GSHEET_CONFIG_WORKSHEET = "Konfigurasi_Survei"
 
@@ -574,4 +578,91 @@ def save_dass42_response(biodata, answers_dass42):
         "sub_scores": sub_scores,
         "total_score": total_score,
         "severities": sevs,
+    }
+
+
+# =====================================================================
+# MANAJEMEN DATA KUESIONER 3: MBTI (SIMPAN KE CSV & GOOGLE SHEETS)
+# =====================================================================
+def save_mbti_response(biodata, answers_mbti):
+    """
+    Menyimpan respons responden MBTI beserta tipe 4 huruf, skor tiap kutub,
+    dan catatan ringkasan (note) ke file lokal data_mbti.csv dan Google Sheets (Data_MBTI).
+    """
+    timestamp = datetime.datetime.now().strftime("%Y-%m-%d %H:%M:%S")
+    id_resp = f"MBTI-{random.randint(1000, 9999)}"
+
+    mbti_type, counts, summary_note = calculate_mbti_scores(answers_mbti)
+
+    record = {
+        "ID_Responden": id_resp,
+        "Waktu_Pengisian": timestamp,
+        "Bidang": biodata.get("bidang", ""),
+        "Nama_Inisial": biodata.get("nama", "Anonim"),
+        "Jenis_Kelamin": biodata.get("gender", ""),
+        "Rentang_Usia": biodata.get("usia", ""),
+        "Masa_Kerja": biodata.get("masa_kerja", ""),
+        "Jabatan": biodata.get("jabatan", ""),
+        "Riwayat_Penyakit": biodata.get("riwayat_penyakit", "Tidak"),
+        "Nama_Penyakit": biodata.get("nama_penyakit", "-"),
+        "Berat_Badan": biodata.get("berat_badan", 0),
+        "Tinggi_Badan": biodata.get("tinggi_badan", 0),
+        "Status_Pernikahan": biodata.get("status_perkawinan", "-"),
+        "Tipe_MBTI": mbti_type,
+        "Skor_E": counts["E"],
+        "Skor_I": counts["I"],
+        "Skor_S": counts["S"],
+        "Skor_N": counts["N"],
+        "Skor_T": counts["T"],
+        "Skor_F": counts["F"],
+        "Skor_J": counts["J"],
+        "Skor_P": counts["P"],
+        "Ringkasan_Note_MBTI": summary_note,
+    }
+
+    for sec in MBTI_SECTIONS:
+        for item in sec["items"]:
+            qid = item["id"]
+            record[qid] = answers_mbti.get(qid, "")
+
+    df_new_row = pd.DataFrame([record])
+
+    local_saved = False
+    try:
+        if os.path.exists(LOCAL_MBTI_FILE):
+            df_existing = pd.read_csv(LOCAL_MBTI_FILE)
+            df_updated = pd.concat([df_existing, df_new_row], ignore_index=True)
+        else:
+            df_updated = df_new_row
+        df_updated.to_csv(LOCAL_MBTI_FILE, index=False)
+        local_saved = True
+    except Exception as e:
+        print(f"Error saving MBTI to local CSV: {e}")
+
+    gsheet_saved = False
+    conn = get_gsheets_connection()
+    if conn is not None:
+        try:
+            try:
+                existing_gsheet = conn.read(worksheet=GSHEET_MBTI_WORKSHEET, ttl="0m")
+                if existing_gsheet is not None and not existing_gsheet.empty:
+                    updated_gsheet = pd.concat([existing_gsheet, df_new_row], ignore_index=True)
+                else:
+                    updated_gsheet = df_new_row
+            except Exception:
+                updated_gsheet = df_new_row
+
+            conn.update(worksheet=GSHEET_MBTI_WORKSHEET, data=updated_gsheet)
+            gsheet_saved = True
+        except Exception as e:
+            print(f"Error saving MBTI to Google Sheets: {e}")
+
+    return {
+        "success": local_saved or gsheet_saved,
+        "local_saved": local_saved,
+        "gsheet_saved": gsheet_saved,
+        "id_responden": id_resp,
+        "mbti_type": mbti_type,
+        "counts": counts,
+        "summary_note": summary_note,
     }

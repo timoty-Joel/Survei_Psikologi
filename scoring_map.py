@@ -1085,3 +1085,218 @@ def compute_dass42_for_df(df):
             df["Total_Skor_DASS42"] = pd.to_numeric(df["Total_Skor_DASS42"], errors="coerce").fillna(0)
 
     return df
+
+
+# =====================================================================
+# KONFIGURASI KUESIONER 3: MBTI (MYERS-BRIGGS TYPE INDICATOR)
+# =====================================================================
+MBTI_SECTIONS = [
+    {
+        "key": "AB",
+        "title": "Bagian 1: Pernyataan A vs Pernyataan B",
+        "left_label": "Pernyataan A",
+        "right_label": "Pernyataan B",
+        "left_code": "E",
+        "right_code": "I",
+        "dimension_title": "Extraversion (E) atau Introversion (I) - Sumber energi",
+        "left_desc": "E: Cenderung mendapatkan energi dari interaksi dengan orang lain.",
+        "right_desc": "I: Cenderung mendapatkan energi dari waktu sendiri dan refleksi pribadi.",
+        "items": [
+            {
+                "id": "MBTI_AB1", "no": 1,
+                "left_text": "Mengekspresikan semangat ; Memilih berkomunikasi pada sekelompok orang",
+                "right_text": "Menyimpan semangat dalam hati; Mencari kesempatan untuk berkomunikasi secara perorangan"
+            },
+            {
+                "id": "MBTI_AB2", "no": 2,
+                "left_text": "Spontan, Easy Going, fleksibel; Membangun ide pada saat berbicara",
+                "right_text": "Berhati-hati, penuh pertimbangan, kaku; Membangun ide dengan matang baru membicarakannya"
+            },
+            {
+                "id": "MBTI_AB3", "no": 3,
+                "left_text": "Bertemu orang dan aktivitas sosial membuat bersemangat",
+                "right_text": "Pertemuan dengan orang lain dan aktivitas sosial melelahkan"
+            },
+            {
+                "id": "MBTI_AB4", "no": 4,
+                "left_text": "Berorientasi pada dunia eksternal (kegiatan, orang) ; Sosial dan ekspresif",
+                "right_text": "Berorientasi pada dunia internal (memori, pemikiran, ide); Tertutup dan mandiri"
+            },
+            {
+                "id": "MBTI_AB5", "no": 5,
+                "left_text": "Berinisiatif tinggi hampir dalam berbagai hal meskipun tidak berhubungan dengan dirinya",
+                "right_text": "Berinisiatif bila situasi memaksa atau berhubungan dengan kepentingan sendiri"
+            },
+        ]
+    },
+    {
+        "key": "CD",
+        "title": "Bagian 2: Pernyataan C vs Pernyataan D",
+        "left_label": "Pernyataan C",
+        "right_label": "Pernyataan D",
+        "left_code": "S",
+        "right_code": "N",
+        "dimension_title": "Sensing (S) atau Intuition (N) - Cara menerima informasi",
+        "left_desc": "S: Lebih memperhatikan fakta, pengalaman, dan hal konkret.",
+        "right_desc": "N: Lebih memperhatikan kemungkinan, ide, dan gambaran besar.",
+        "items": [
+            {
+                "id": "MBTI_CD1", "no": 1,
+                "left_text": "Menggunakan keterampilan yang sudah dikuasai",
+                "right_text": "Menyukai tantangan untuk menguasai keterampilan baru"
+            },
+            {
+                "id": "MBTI_CD2", "no": 2,
+                "left_text": "Menggunakan pengalaman sebagai pedoman",
+                "right_text": "Menggunakan imajinasi dan perenungan sebagai pedoman"
+            },
+            {
+                "id": "MBTI_CD3", "no": 3,
+                "left_text": "Prosedural dan tradisional",
+                "right_text": "Bebas dan dinamis"
+            },
+            {
+                "id": "MBTI_CD4", "no": 4,
+                "left_text": "Berbicara mengenai masalah yang dihadapi hari ini dan langkah-langkah praktis mengatasinya; Berfokus pada masa kini (apa yang bisa diperbaiki sekarang)",
+                "right_text": "Berbicara mengenai visi masa depan dan konsep konsep mengenai visi tersebut; Berfokus pada masa depan (apa yang mungkin dicapai di masa depan)"
+            },
+            {
+                "id": "MBTI_CD5", "no": 5,
+                "left_text": "Memilih fakta lebih penting daripada ide inspiratif",
+                "right_text": "Memilih ide inspiratif lebih penting daripada fakta"
+            },
+        ]
+    },
+    {
+        "key": "EF",
+        "title": "Bagian 3: Pernyataan E vs Pernyataan F",
+        "left_label": "Pernyataan E",
+        "right_label": "Pernyataan F",
+        "left_code": "T",
+        "right_code": "F",
+        "dimension_title": "Thinking (T) vs Feeling (F) - Cara mengambil keputusan",
+        "left_desc": "T: Mengutamakan logika, analisis, dan pertimbangan objektif.",
+        "right_desc": "F: Mengutamakan nilai pribadi, perasaan, dan dampak keputusan terhadap orang lain.",
+        "items": [
+            {
+                "id": "MBTI_EF1", "no": 1,
+                "left_text": "Menganalisa; Mempertanyakan",
+                "right_text": "Berempati ; Mengakomodasi"
+            },
+            {
+                "id": "MBTI_EF2", "no": 2,
+                "left_text": "Yang penting tujuan tercapai",
+                "right_text": "Yang penting situasi harmonis terjaga"
+            },
+            {
+                "id": "MBTI_EF3", "no": 3,
+                "left_text": "Bersemangat saat mengkritik dan menemukan kesalahan",
+                "right_text": "Bersemangat saat menolong orang keluar dari kesalahan dan meluruskan"
+            },
+            {
+                "id": "MBTI_EF4", "no": 4,
+                "left_text": "Sering dianggap keras kepala",
+                "right_text": "Sering dianggap terlalu memihak"
+            },
+            {
+                "id": "MBTI_EF5", "no": 5,
+                "left_text": "Mengambil keputusan berdasar logika dan aturan main",
+                "right_text": "Mengambil keputusan berdasar perasaan pribadi dan kondisi orang lain"
+            },
+        ]
+    },
+    {
+        "key": "GH",
+        "title": "Bagian 4: Pernyataan G vs Pernyataan H",
+        "left_label": "Pernyataan G",
+        "right_label": "Pernyataan H",
+        "left_code": "J",
+        "right_code": "P",
+        "dimension_title": "Judging (J) vs Perceiving (P) - Cara mengatur kehidupan",
+        "left_desc": "J: Menyukai keteraturan, perencanaan, dan keputusan yang terstruktur.",
+        "right_desc": "P: Lebih fleksibel, spontan, dan terbuka terhadap perubahan.",
+        "items": [
+            {
+                "id": "MBTI_GH1", "no": 1,
+                "left_text": "Terencana dan memiliki deadline jelas",
+                "right_text": "Spontan, Fleksibel, tidak diikat waktu"
+            },
+            {
+                "id": "MBTI_GH2", "no": 2,
+                "left_text": "Tidak menyukai hal-hal yang bersifat mendadak dan di luar perencanaan",
+                "right_text": "Perubahan mendadak tidak jadi masalah"
+            },
+            {
+                "id": "MBTI_GH3", "no": 3,
+                "left_text": "Bertindak sesuai apa yang sudah direncanakan",
+                "right_text": "Bertindak sesuai situasi dan kondisi yang terjadi saat itu"
+            },
+            {
+                "id": "MBTI_GH4", "no": 4,
+                "left_text": "Hidup harus sudah diatur dari awal",
+                "right_text": "Hidup seharusnya mengalir sesuai kondisi"
+            },
+            {
+                "id": "MBTI_GH5", "no": 5,
+                "left_text": "Puas ketika mampu menjalankan semuanya sesuai rencana",
+                "right_text": "Puas ketika mampu beradaptasi dengan momentum yang terjadi"
+            },
+        ]
+    }
+]
+
+MBTI_DIMENSION_NOTES = [
+    {
+        "pair": ("E", "I"),
+        "title": "Extraversion (E) atau Introversion (I) - Sumber energi",
+        "E": "Cenderung mendapatkan energi dari interaksi dengan orang lain.",
+        "I": "Cenderung mendapatkan energi dari waktu sendiri dan refleksi pribadi."
+    },
+    {
+        "pair": ("S", "N"),
+        "title": "Sensing (S) atau Intuition (N) - Cara menerima informasi",
+        "S": "Lebih memperhatikan fakta, pengalaman, dan hal konkret.",
+        "N": "Lebih memperhatikan kemungkinan, ide, dan gambaran besar."
+    },
+    {
+        "pair": ("T", "F"),
+        "title": "Thinking (T) vs Feeling (F) - Cara mengambil keputusan",
+        "T": "Mengutamakan logika, analisis, dan pertimbangan objektif.",
+        "F": "Mengutamakan nilai pribadi, perasaan, dan dampak keputusan terhadap orang lain."
+    },
+    {
+        "pair": ("J", "P"),
+        "title": "Judging (J) vs Perceiving (P) - Cara mengatur kehidupan",
+        "J": "Menyukai keteraturan, perencanaan, dan keputusan yang terstruktur.",
+        "P": "Lebih fleksibel, spontan, dan terbuka terhadap perubahan."
+    }
+]
+
+def calculate_mbti_scores(answers_mbti):
+    """
+    Menghitung jumlah pilihan masing-masing kutub (E/I, S/N, T/F, J/P),
+    menentukan tipe MBTI 4 huruf, dan menyusun ringkasan catatan (note) untuk tipe tersebut.
+    answers_mbti: dict {item_id: 'E'/'I'/'S'/'N'/'T'/'F'/'J'/'P' atau teks pilihan}
+    """
+    counts = {"E": 0, "I": 0, "S": 0, "N": 0, "T": 0, "F": 0, "J": 0, "P": 0}
+    mbti_letters = []
+    selected_notes = []
+
+    for sec in MBTI_SECTIONS:
+        l_code = sec["left_code"]
+        r_code = sec["right_code"]
+        for item in sec["items"]:
+            ans = answers_mbti.get(item["id"]) if answers_mbti else None
+            if ans == l_code or ans == item["left_text"]:
+                counts[l_code] += 1
+            elif ans == r_code or ans == item["right_text"]:
+                counts[r_code] += 1
+
+        winner = l_code if counts[l_code] >= counts[r_code] else r_code
+        mbti_letters.append(winner)
+        winner_desc = sec["left_desc"] if winner == l_code else sec["right_desc"]
+        selected_notes.append(f"{sec['dimension_title']} -> {winner_desc}")
+
+    mbti_type = "".join(mbti_letters)
+    summary_note = " | ".join(selected_notes)
+    return mbti_type, counts, summary_note
