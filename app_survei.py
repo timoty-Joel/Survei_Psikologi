@@ -1772,7 +1772,7 @@ if menu == "📝 Form Survei":
     elif not st.session_state.get("consent_given", False):
         q_label_map = {
             "psikososial": "Survei Faktor Psikososial",
-            "dass42": "Kuesioner DASS-42",
+            "dass42": "Kuesioner Kesehatan Mental",
             "mbti": "Kuesioner MBTI"
         }
         q_label = q_label_map.get(selected_q, "Survei")
