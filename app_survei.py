@@ -35,6 +35,8 @@ from scoring_map import (
     MBTI_DIMENSION_NOTES
 )
 
+from scoring_map import MBTI_SECTIONS
+
 from data_manager import (
     load_data,
     save_survey_response,
