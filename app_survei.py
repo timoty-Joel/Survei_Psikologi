@@ -1729,7 +1729,7 @@ if menu == "📝 Form Survei":
                 st.markdown("""
                 <div style="min-height: 245px; padding: 6px 4px;">
                     <span class="hook-tag hook-tag-purple">Kuesioner 2</span>
-                    <h3 style="margin: 6px 0 8px 0; color: #0f172a; font-size: 20px;">🌿 Kuesioner DASS - 42</h3>
+                    <h3 style="margin: 6px 0 8px 0; color: #0f172a; font-size: 20px;">🌿 Kuesioner Kesehatan Mental</h3>
                     <p style="color: #475569; font-size: 13px; line-height: 1.6; margin-bottom: 12px;">
                         Kuesioner ini bertujuan untuk memperoleh gambaran mengenai kondisi kesehatan mental melalui pengenalan gejala emosional yang berkaitan dengan suasana perasaan, kecemasan, dan ketegangan. Hasil digunakan untuk proses screening, bukan menetapkan diagnosis.
                     </p>
